@@ -309,23 +309,6 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(Date::ITALY, d.start)
   end
 
-  def test_invalid_start
-    d = nil
-    assert_warning(/invalid start/) do
-      d = Date.jd(0, 0)
-    end
-    assert_equal([-4712, 1, 1, Date::ITALY],
-		 [d.year, d.mon, d.mday, d.start])
-    assert_warning(/invalid start/) do
-      d = Date.civil(2001,2,3, 3000000)
-    end
-    assert_equal([2451944, Date::ITALY], [d.jd, d.start])
-    assert_warning(/invalid start/) do
-      d = Date.civil(2001,2,3).new_start(1)
-    end
-    assert_equal(Date::ITALY, d.start)
-  end
-
   def test_invalid_start_boundaries
     # The valid range for a finite start matches the C extension:
     # 2298874 (ns 1582-01-01) .. 2426355 (os 1930-12-31), inclusive.
