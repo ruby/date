@@ -7453,31 +7453,31 @@ tmx_m_zone(union DateData *x)
 }
 
 static const struct tmx_funcs tmx_funcs = {
-    (VALUE (*)(void *))m_real_year,
-    (int (*)(void *))m_yday,
-    (int (*)(void *))m_mon,
-    (int (*)(void *))m_mday,
-    (VALUE (*)(void *))m_real_cwyear,
-    (int (*)(void *))m_cweek,
-    (int (*)(void *))m_cwday,
-    (int (*)(void *))m_wnum0,
-    (int (*)(void *))m_wnum1,
-    (int (*)(void *))m_wday,
-    (int (*)(void *))m_hour,
-    (int (*)(void *))m_min,
-    (int (*)(void *))m_sec,
-    (VALUE (*)(void *))m_sf_in_sec,
-    (VALUE (*)(void *))tmx_m_secs,
-    (VALUE (*)(void *))tmx_m_msecs,
-    (int (*)(void *))tmx_m_of,
-    (char *(*)(void *))tmx_m_zone
+    m_real_year,
+    m_yday,
+    m_mon,
+    m_mday,
+    m_real_cwyear,
+    m_cweek,
+    m_cwday,
+    m_wnum0,
+    m_wnum1,
+    m_wday,
+    m_hour,
+    m_min,
+    m_sec,
+    m_sf_in_sec,
+    tmx_m_secs,
+    tmx_m_msecs,
+    tmx_m_of,
+    tmx_m_zone
 };
 
 static void
 set_tmx(VALUE self, struct tmx *tmx)
 {
     get_d1(self);
-    tmx->dat = (void *)dat;
+    tmx->dat = dat;
     tmx->funcs = &tmx_funcs;
 }
 
