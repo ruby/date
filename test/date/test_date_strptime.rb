@@ -405,6 +405,26 @@ class TestDateStrptime < Test::Unit::TestCase
     end
   end
 
+  def test_strptime__century_with_full_year
+    d = Date.new(2001,2,3)
+    [
+      '%F %g-W%V',
+      '%C %F',
+      '%y %F',
+      '%C %G-W%V-%u',
+      '%g %G-W%V-%u',
+    ].each do |fmt|
+      s = d.strftime(fmt)
+      assert_equal(d, Date.strptime(s, fmt), [fmt, s].inspect)
+    end
+
+    # %y and %g can be in different centuries.
+    d = Date.new(2000,1,1)
+    assert_equal(d, Date.strptime(d.strftime('%g-W%V %y-%m-%d'), '%g-W%V %y-%m-%d'))
+    assert_equal({:cwyear=>1999, :year=>2000}, Date._strptime('99 00', '%g %y'))
+    assert_equal({:cwyear=>1801, :year=>1801}, Date._strptime('01 01 18', '%g %y %C'))
+  end
+
   def test_strptime__seconds_with_fraction
     d = DateTime.strptime('1.5', '%s.%N')
     assert_equal([1970, 1, 1, 0, 0, 1, 1.to_r/2],
