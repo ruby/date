@@ -966,6 +966,30 @@ parse_eu(VALUE str, VALUE hash)
     SUBS(str, pat, parse_eu_cb);
 }
 
+#ifndef TIGHT_PARSER
+/*
+ * Take the day of "3rd of June" if nothing else was found for it.
+ * Only a single space is allowed between the words: there are more where
+ * something was removed, such as the day of the week in "2nd Tuesday of
+ * June", which is not the 2nd of June.
+ */
+static void
+parse_ordinal_of(VALUE m, VALUE hash)
+{
+    static const char pat_source[] = "(" NUMBER "{1,2})(?:st|nd|rd|th) of \\z";
+    static VALUE pat = Qnil;
+    VALUE d;
+
+    if (!NIL_P(ref_hash("mday")))
+	return;
+
+    REGCOMP_I(pat);
+    d = f_match(pat, rb_reg_match_pre(m));
+    if (!NIL_P(d))
+	set_hash("mday", str2num(rb_reg_nth_match(1, d)));
+}
+#endif
+
 static int
 parse_us_cb(VALUE m, VALUE hash)
 {
@@ -983,6 +1007,7 @@ parse_us_cb(VALUE m, VALUE hash)
     s3e(hash, y, mon, d, !NIL_P(b) &&
 	(*RSTRING_PTR(b) == 'B' ||
 	 *RSTRING_PTR(b) == 'b'));
+    parse_ordinal_of(m, hash);
 #else
     VALUE y, mon, d;
 
@@ -1748,6 +1773,9 @@ parse_mon_cb(VALUE m, VALUE hash)
 
     mon = rb_reg_nth_match(1, m);
     set_hash("mon", INT2FIX(mon_num(mon)));
+#ifndef TIGHT_PARSER
+    parse_ordinal_of(m, hash);
+#endif
     return 1;
 }
 
