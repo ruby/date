@@ -617,6 +617,29 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._parse(nil)}
   end
 
+  def test__parse__iso_date_with_time
+    [
+      ['2001-w05-6', {cwyear: 2001, cweek: 5, cwday: 6}],
+      ['2001w056', {cwyear: 2001, cweek: 5, cwday: 6}],
+      ['2001-w05', {cwyear: 2001, cweek: 5}],
+      ['-w05-6', {cweek: 5, cwday: 6}],
+      ['-w-6', {cwday: 6}],
+      ['--02-03', {mon: 2, mday: 3}],
+      ['--0203', {mon: 2, mday: 3}],
+      ['2001-034', {year: 2001, yday: 34}],
+      ['-034', {yday: 34}],
+    ].each do |str, date|
+      assert_equal(date, Date._parse(str), str)
+      ['T04:05:06', 't04:05:06', ' 04:05:06'].each do |time|
+        assert_equal(date.merge(hour: 4, min: 5, sec: 6), Date._parse(str + time), str + time)
+      end
+    end
+
+    d = DateTime.new(2001, 2, 3, 4, 5, 6)
+    assert_equal(d, DateTime.parse('2001-W05-6T04:05:06Z'))
+    assert_equal(d, DateTime.parse('2001-034T04:05:06Z'))
+  end
+
   def test_parse
     assert_equal(Date.new, Date.parse)
     assert_equal(Date.new(2002,3,14), Date.parse('2002-03-14'))
