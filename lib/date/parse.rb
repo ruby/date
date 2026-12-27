@@ -545,7 +545,10 @@ class Date
       end
 
       # comp (century completion)
-      if comp && h.delete(:_comp) != false
+      # Always remove the internal flag so it never leaks into the result,
+      # matching the C extension which deletes it unconditionally.
+      comp_flag = h.delete(:_comp)
+      if comp && comp_flag != false
         [:cwyear, :year].each do |key|
           y = h[key]
           if y && y >= 0 && y <= 99

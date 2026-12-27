@@ -774,6 +774,27 @@ class TestDateParse < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec])
   end
 
+  def test__parse__no_internal_comp_key
+    # The internal :_comp flag must never leak into the returned hash,
+    # even when comp=false suppresses century completion.
+    # Oracle (C ext): the key is always removed before returning.
+    h = Date._parse('20261230T032056Z', false)
+    assert_equal(false, h.key?(:_comp))
+    assert_equal({year: 2026, mon: 12, mday: 30,
+		  hour: 3, min: 20, sec: 56, zone: 'Z', offset: 0}, h)
+
+    assert_equal(false, Date._parse('20261230', false).key?(:_comp))
+    assert_equal(false, Date._parse('2026-12-30T03:20:56Z', false).key?(:_comp))
+    # comp=false keeps a two-digit year unexpanded, with no leaked flag.
+    h2 = Date._parse('99-12-30', false)
+    assert_equal(false, h2.key?(:_comp))
+    assert_equal(99, h2[:year])
+
+    # comp=true (default) must also never expose the flag.
+    assert_equal(false, Date._parse('20261230T032056Z').key?(:_comp))
+    assert_equal(false, Date._parse('99-12-30').key?(:_comp))
+  end
+
   def test_parse__d_to_s
     d = Date.new(2002,3,14)
     assert_equal(d, Date.parse(d.to_s))
