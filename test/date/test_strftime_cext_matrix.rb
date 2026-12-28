@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 require 'test/unit'
 require 'date'
-require 'zlib'
 require_relative 'gen_strftime_cext_matrix'
 
 # Exhaustive comparison of the pure-Ruby Date#strftime / DateTime#strftime
@@ -15,12 +14,10 @@ class TestStrftimeCextMatrix < Test::Unit::TestCase
     define_method(:"test_strftime_matches_c_extension_#{key}") do
       obj  = StrftimeCextMatrix::REFERENCE[key]
       path = StrftimeCextMatrix.fixture_path(__dir__, key)
-      Zlib::GzipReader.open(path) do |gz|
-        gz.each_line do |line|
-          fmt, expected = line.chomp.split("\t", 2)
-          assert_equal(expected, StrftimeCextMatrix.encode(obj, fmt),
-                       "#{key}.strftime(#{fmt.inspect})")
-        end
+      File.foreach(path) do |line|
+        fmt, expected = line.chomp.split("\t", 2)
+        assert_equal(expected, StrftimeCextMatrix.encode(obj, fmt),
+                     "#{key}.strftime(#{fmt.inspect})")
       end
     end
   end
