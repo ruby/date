@@ -15,7 +15,9 @@ doc.css('#tz-abb tbody tr').each do |tr|
 
 
   hour, min = offset.split(':', 2)
-  offset = (Integer(hour) * 60 + (Integer(min || 0)))*60
+  min = Integer(min || 0)
+  min = -min if hour.start_with?('-')
+  offset = (Integer(hour) * 60 + min)*60
   if h.has_key?(abbr)
     h[abbr] = false
   else

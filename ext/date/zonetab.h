@@ -1047,7 +1047,7 @@ zonetab (register const char *str, register size_t len)
 #line 316 "zonetab.list"
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str120,43200},
 #line 58 "zonetab.list"
-      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str121, -(2*3600+1800)},
+      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str121, -(3*3600+1800)},
 #line 187 "zonetab.list"
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str122,31500},
 #line 207 "zonetab.list"
@@ -1063,7 +1063,7 @@ zonetab (register const char *str, register size_t len)
 #line 57 "zonetab.list"
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str128,-3*3600},
 #line 256 "zonetab.list"
-      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str129,-30600},
+      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str129,-34200},
 #line 94 "zonetab.list"
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str130,  4*3600},
 #line 102 "zonetab.list"
@@ -1397,7 +1397,7 @@ zonetab (register const char *str, register size_t len)
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str324,  8*3600},
       {-1},
 #line 53 "zonetab.list"
-      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str326, -(1*3600+1800)},
+      {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str326, -(2*3600+1800)},
 #line 288 "zonetab.list"
       {(int)(size_t)&((struct stringpool_t *)0)->stringpool_str327,-10800},
       {-1}, {-1},
