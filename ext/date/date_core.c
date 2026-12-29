@@ -7901,12 +7901,19 @@ d_lite_marshal_load(VALUE self, VALUE a)
 	break;
       case 6:
 	{
-	    nth = RARRAY_AREF(a, 0);
-	    jd = NUM2INT(RARRAY_AREF(a, 1));
-	    df = NUM2INT(RARRAY_AREF(a, 2));
-	    sf = RARRAY_AREF(a, 3);
-	    of = NUM2INT(RARRAY_AREF(a, 4));
-	    sg = NUM2DBL(RARRAY_AREF(a, 5));
+	    VALUE vnth = RARRAY_AREF(a, 0);
+	    VALUE vjd = RARRAY_AREF(a, 1);
+	    VALUE vdf = RARRAY_AREF(a, 2);
+	    VALUE vsf = RARRAY_AREF(a, 3);
+	    VALUE vof = RARRAY_AREF(a, 4);
+	    VALUE vsg = RARRAY_AREF(a, 5);
+
+	    nth = vnth;
+	    jd = NUM2INT(vjd);
+	    df = NUM2INT(vdf);
+	    sf = vsf;
+	    of = NUM2INT(vof);
+	    sg = NUM2DBL(vsg);
 
 	    if (!RB_INTEGER_TYPE_P(nth))
 		rb_raise(rb_eTypeError, "invalid nth (expected an Integer)");
