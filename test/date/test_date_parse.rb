@@ -333,6 +333,26 @@ class TestDateParse < Test::Unit::TestCase
      [['oCtoBer 25th 1999',false],[1999,10,25,nil,nil,nil,nil,nil,nil], __LINE__],
      [['aSep 23',false],[nil,nil,23,nil,nil,nil,nil,nil,nil], __LINE__],
 
+     # ordinal day "of" month
+     [['3rd of June',false],[nil,6,3,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['1st of June 1999',false],[1999,6,1,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['2nd of June, 1999',false],[1999,6,2,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['the 25th of October 1999',false],[1999,10,25,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['25TH OF OCT. 1999',false],[1999,10,25,nil,nil,nil,nil,nil,nil], __LINE__],
+     [["25th of October '99",true],[1999,10,25,nil,nil,nil,nil,nil,nil], __LINE__],
+     [["25th  of\nOctober 1999",false],[1999,10,25,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['Mon 25th of October 1999 10:20',false],[1999,10,25,10,20,nil,nil,nil,1], __LINE__],
+     [['10:20 25th of October',false],[nil,10,25,10,20,nil,nil,nil,nil], __LINE__],
+     [['31st of June 1999',false],[1999,6,31,nil,nil,nil,nil,nil,nil], __LINE__],
+     # not the day of the month, or another day was found
+     [['2nd Tuesday of June 1999',false],[1999,6,nil,nil,nil,nil,nil,nil,2], __LINE__],
+     [['2nd half of June 1999',false],[1999,6,nil,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['Part 2 of June 1999',false],[1999,6,nil,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['2nd of all, June 1999',false],[1999,6,nil,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['125th of June 1999',false],[1999,6,nil,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['3rd of June 4',false],[nil,6,4,nil,nil,nil,nil,nil,nil], __LINE__],
+     [['1999-06-04, not the 3rd of June',false],[1999,6,4,nil,nil,nil,nil,nil,nil], __LINE__],
+
      # month and year
      [['Sept 1990',false],[1990,9,nil,nil,nil,nil,nil,nil,nil], __LINE__],
      [["Sept '90",false],[90,9,nil,nil,nil,nil,nil,nil,nil], __LINE__],
