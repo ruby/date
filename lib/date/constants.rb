@@ -165,7 +165,7 @@ class Date
     (?:
       ([-+]?\d{2,}|-)-(\d{2})?(?:-(\d{2}))?   |  # year-mon-mday or --mon-mday or ---mday
       ([-+]?\d{2,})?-(\d{3})                    |  # year-yday
-      (\d{4}|\d{2})?-w(\d{2})(?:-(\d))?         |  # cwyear-wNN-D
+      (\d{4}|\d{2})?-w(\d{2})-(\d)              |  # cwyear-wNN-D (day required)
       -w-(\d)                                       # -w-D
     )
     (?:t

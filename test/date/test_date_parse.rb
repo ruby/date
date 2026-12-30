@@ -1333,6 +1333,20 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal(Date::ITALY + 10, d.start)
   end
 
+  def test_iso8601_week_requires_day
+    # Oracle (C ext): an extended week date must include the day-of-week.
+    # A week without a day is invalid (_iso8601 returns {}), so Date.iso8601
+    # raises, while a week with a day parses.
+    assert_equal({}, Date._iso8601('-W16'))
+    assert_equal({}, Date._iso8601('2001-W16'))
+    assert_raise(Date::Error) { Date.iso8601('-W16') }
+    assert_raise(Date::Error) { Date.iso8601('2001-W16') }
+
+    assert_equal({cweek: 16, cwday: 3}, Date._iso8601('-W16-3'))
+    assert_equal({cwyear: 2001, cweek: 16, cwday: 5}, Date._iso8601('2001-W16-5'))
+    assert_equal(Date.new(2001, 4, 20), Date.iso8601('2001-W16-5'))
+  end
+
   def test_rfc3339
     assert_instance_of(Date, Date.rfc3339)
     assert_instance_of(DateTime, DateTime.rfc3339)
