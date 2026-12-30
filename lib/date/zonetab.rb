@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Timezone name => UTC offset (seconds) mapping table.
-# Auto-generated from ext/date/zonetab.list by ext/date/generate-zonetab-rb.
+# Auto-generated from tool/zonetab.list by tool/generate-zonetab.rb.
 # Do not edit manually.
 class Date
   ZONE_TABLE = {

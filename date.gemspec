@@ -11,7 +11,7 @@ Gem::Specification.new do |s|
   s.require_path = %w{lib}
 
   s.files = Dir["README.md", "COPYING", "BSDL", "lib/**/*.rb",
-                "ext/date/prereq.mk", "ext/date/zonetab.list"]
+                "tool/zonetab.list"]
 
   s.required_ruby_version = ">= 3.3.0"
 

@@ -16,13 +16,9 @@ jobs:
     - name: Install dependencies
       run: sudo gem install --no-document nokogiri
     - name: Update zonetab
-      working-directory: ext/date
       run: |
-        make -f prereq.mk update-zonetab
-      env:
-        top_srcdir: ../..
-        srcdir: .
-        RUBY: /usr/bin/ruby
+        ruby -C tool update-abbr.rb
+        ruby tool/generate-zonetab.rb tool/zonetab.list lib/date/zonetab.rb
     - name: Check diffs
       id: diff
       run: |
@@ -30,7 +26,7 @@ jobs:
         echo "diff=true" >> $GITHUB_OUTPUT
     - name: Commit
       run: |
-        git commit --message="Update zonetab at $(date +%F)" ext/date lib/date/zonetab.rb
+        git commit --message="Update zonetab at $(date +%F)" tool/zonetab.list lib/date/zonetab.rb
         git pull --ff-only origin ${GITHUB_REF#refs/heads/}
         git push origin ${GITHUB_REF#refs/heads/}
       env:
