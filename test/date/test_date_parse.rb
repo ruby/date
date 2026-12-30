@@ -659,6 +659,15 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal(5025, h[:offset])
   end
 
+  def test__parse_abbr_with_half_hour_west_offset
+    h = Date._parse('2001-02-03 04:05:06 NST')
+    assert_equal(['NST', -(3*3600+30*60)], h.values_at(:zone, :offset))
+    h = Date._parse('2001-07-03 04:05:06 NDT')
+    assert_equal(['NDT', -(2*3600+30*60)], h.values_at(:zone, :offset))
+    h = Date._parse('2001-02-03 04:05:06 MART')
+    assert_equal(['MART', -(9*3600+30*60)], h.values_at(:zone, :offset))
+  end
+
   def test__parse_invalid_offset
     h = DateTime._parse('2001-02-03T04:05:06+24:00')
     assert_equal(['+24:00', nil], h.values_at(:zone, :offset))
