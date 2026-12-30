@@ -679,7 +679,9 @@ class Date
   #    DateTime.new(2001,2,3,4,5,6,'+7').jd	#=> 2451944
   #    DateTime.new(2001,2,3,4,5,6,'-7').jd	#=> 2451944
   def jd
-    @jd
+    # An allocated-but-uninitialized Date (Date.allocate) has no @jd; the C
+    # extension treats such an object as jd 0, so default to 0 here.
+    @jd || 0
   end
 
   # call-seq:
@@ -703,7 +705,9 @@ class Date
   # See argument {start}[rdoc-ref:language/calendars.rdoc@Argument+start].
   #
   def start
-    @start
+    # Default to ITALY for an allocated-but-uninitialized Date, matching the
+    # C extension (see #jd).
+    @start || ITALY.to_f
   end
 
   # call-seq:
@@ -1843,11 +1847,14 @@ class Date
 
   def internal_civil
     return if @year
-    jd = @jd
-    if @start == Float::INFINITY       # always Julian
+    # Fall back to jd 0 / ITALY for an allocated-but-uninitialized Date, so
+    # #to_s and friends behave as the C extension does rather than raising.
+    jd = @jd || 0
+    start = @start || ITALY.to_f
+    if start == Float::INFINITY        # always Julian
       b = 0
       c = jd + 32082
-    elsif jd >= @start                 # Gregorian (handles -Infinity too)
+    elsif jd >= start                  # Gregorian (handles -Infinity too)
       a = jd + 32044
       b = (4 * a + 3) / 146097
       c = a - (146097 * b) / 4

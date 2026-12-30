@@ -356,6 +356,15 @@ class TestSH < Test::Unit::TestCase
     assert_equal(false, Date.new(2001,2,3) === Rational('4903886/2'))
   end
 
+  def test_allocate_behaves_as_epoch
+    # Oracle (C ext): an allocated-but-uninitialized Date acts as jd 0 with the
+    # ITALY start, so #jd, #start and #to_s work instead of raising.
+    d = Date.allocate
+    assert_equal(0, d.jd)
+    assert_equal(2299161.0, d.start)
+    assert_equal('-4712-01-01', d.to_s)
+  end
+
   def test_eqeqeq_nan_infinity_and_fraction
     # Oracle (C ext): === compares jd to the numeric directly (no truncation),
     # so a non-integral or non-finite operand is simply not equal; it must not
