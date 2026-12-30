@@ -38,6 +38,11 @@ class DateTime < Date
     # A fractional day/hour/minute is only allowed as the last argument given;
     # if a smaller unit was also supplied, the C extension rejects the fraction.
     # These checks run before the date-validity check, as in the C extension.
+    # A Float argument carries only nanosecond precision; remember if any was
+    # given (before +day+ is replaced by its floor below) so the resulting
+    # sub-second can be rounded to the nearest nanosecond.
+    any_float = day.is_a?(Float) || hour.is_a?(Float) ||
+                minute.is_a?(Float) || second.is_a?(Float)
     day_r    = day.to_r
     day_frac = day_r - day_r.floor
     hour_r0  = hour.to_r
@@ -62,6 +67,13 @@ class DateTime < Date
     minute_frac = minute_r - minute_i
 
     second_r  = second.to_r + minute_frac * 60
+    # Round the sub-second to the nearest nanosecond when a Float was given, so
+    # the fraction is an exact decimal rather than a binary approximation,
+    # matching the C extension. A Rational argument stays exact.
+    if any_float
+      whole_sec = second_r.floor
+      second_r  = whole_sec + Rational(((second_r - whole_sec) * 1_000_000_000).round, 1_000_000_000)
+    end
     sec_i     = second_r.floor
     sec_f     = second_r - sec_i
     jd, hour, minute, sec_i = self.class.__send__(:_normalize_hms, jd, hour_i, minute_i, sec_i)
@@ -220,8 +232,18 @@ class DateTime < Date
     when Integer
       self.class.__send__(:_new_dt_from_jd_time,@jd + other, @hour, @min, @sec, @sec_fraction, @of, @start)
     when Rational, Float
-      # other is days (may be fractional) - add as seconds
-      extra_sec = other.to_r * 86400
+      # other is days (may be fractional) - add as seconds. A Float carries only
+      # nanosecond precision, so round its sub-day part to the nearest nanosecond
+      # (keeping the whole days exact to avoid precision loss on large offsets),
+      # matching the C extension. A Rational is added exactly.
+      if other.is_a?(Float)
+        whole_days = other.floor
+        frac_days  = other - whole_days
+        extra_sec  = whole_days * 86400 +
+                     Rational((frac_days * 86400 * 1_000_000_000).round, 1_000_000_000)
+      else
+        extra_sec = other.to_r * 86400
+      end
       total_r   = Rational(@jd) * 86400 + @hour * 3600 + @min * 60 + @sec + @sec_fraction + extra_sec
       jd  = (total_r / 86400).floor
       rem = total_r - jd * 86400

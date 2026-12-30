@@ -192,6 +192,24 @@ class TestDateNew < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec, d.offset])
   end
 
+  def test_civil_float_arg_rounds_to_nanosecond
+    # Oracle (C ext): a Float argument is taken to nanosecond precision, so the
+    # second fraction is an exact decimal rather than a binary approximation.
+    assert_equal(Rational(7, 10), DateTime.new(2001,2,3,4,5,6.7).sec_fraction)
+    assert_equal(Rational(1, 10), DateTime.new(2001,2,3,4,5,6.1).sec_fraction)
+    assert_equal(Rational(123456789, 1000000000),
+		 DateTime.new(2001,2,3,4,5,6.123456789).sec_fraction)
+    # Rounds to the nearest nanosecond (carrying into the whole second).
+    assert_equal([7, Rational(0, 1)],
+		 [DateTime.new(2001,2,3,4,5,6.9999999999).sec,
+		  DateTime.new(2001,2,3,4,5,6.9999999999).sec_fraction])
+    # A fractional Float hour/minute/day also rounds to nanosecond.
+    assert_equal(Rational(0, 1), DateTime.new(2001,2,3,4.7).sec_fraction)
+    assert_equal(Rational(1, 10), DateTime.new(2001,2,3.0000011574074074).sec_fraction)
+    # A Rational argument stays exact (not rounded).
+    assert_equal(Rational(2, 3), DateTime.new(2001,2,3,4,5,Rational(20,3)).sec_fraction)
+  end
+
   def test_civil__neg
     d = Date.civil(-1,-1,-1)
     assert_equal([-1, 12, 31], [d.year, d.mon, d.mday])

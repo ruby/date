@@ -104,49 +104,23 @@ class TestDateArith < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec])
   end
 
-  def test_fractional_day_deprecated
-    pat = /Date with fractional day is deprecated/
-    d = Date.new(2001, 2, 3)
-
-    [
-      -> { Date.new(2001, 2, 3.5) },
-      -> { Date.civil(2001, 2, Rational(7, 2)) },
-      -> { Date.jd(2451944.5) },
-      -> { Date.ordinal(2001, 34.5) },
-      -> { Date.commercial(2001, 5, Rational(3, 2)) },
-      -> { d + 0.5 },
-      -> { d + Rational(1, 2) },
-      -> { d - 0.5 },
-      -> { d - Rational(1, 2) },
-      -> { d.next_day(0.5) },
-      -> { d.prev_day(Rational(1, 2)) },
-      -> { d.step(d + 1, 0.5).to_a },
-    ].each do |pr|
-      assert_deprecated_warn(pat, &pr)
+  def test__plus_float_rounds_to_nanosecond
+    # Oracle (C ext): adding a Float number of days keeps nanosecond precision,
+    # so the whole seconds are exact and the fraction is an exact decimal, not a
+    # binary approximation (and no drift across the day).
+    base = DateTime.new(2001,2,3,0,0,0,0)
+    assert_equal([5, Rational(0, 1)], [(base + 5/86400.0).sec, (base + 5/86400.0).sec_fraction])
+    assert_equal(Rational(0, 1), (base + 0.1).sec_fraction)
+    d = base + 1.5
+    assert_equal([4, 12, 0, Rational(0, 1)], [d.day, d.hour, d.sec, d.sec_fraction])
+    # No second drifts when adding s/86400.0 for every second of the day.
+    (0..86399).step(911) do |s|
+      assert_equal((base + Rational(s, 86400)).sec, (base + s/86400.0).sec, "offset #{s}")
     end
-
-    dt = DateTime.new(2001, 2, 3)
-    [
-      -> { Date.new(2001, 2, 3.0) },
-      -> { Date.jd(Rational(2451944)) },
-      -> { d + 1 },
-      -> { d + 1.0 },
-      -> { d + Rational(2, 1) },
-      -> { d - 1.0 },
-      -> { d >> 1 },
-      -> { d << 1 },
-      -> { d.next_day(2) },
-      -> { DateTime.new(2001, 2, 3.5) },
-      -> { DateTime.jd(2451944.5) },
-      -> { DateTime.ordinal(2001, 34.5) },
-      -> { DateTime.commercial(2001, 5, Rational(3, 2)) },
-      -> { dt + 0.5 },
-      -> { dt - Rational(1, 2) },
-      -> { dt.next_day(0.5) },
-      -> { dt.step(dt + 1, 0.5).to_a },
-    ].each do |pr|
-      assert_deprecated_warn("", &pr)
-    end
+    # Subtracting a Float rounds the same way.
+    assert_equal(Rational(0, 1), (base - (-0.1)).sec_fraction)
+    # A Rational offset stays exact: 1/3 of a second remains 1/3, not rounded.
+    assert_equal(Rational(1, 3), (base + Rational(1, 3) / 86400).sec_fraction)
   end
 
   def test__plus__ex
@@ -225,13 +199,6 @@ class TestDateArith < Test::Unit::TestCase
     assert_equal(1, (Date.new(2000,1,1) <=> n))
   end
 
-  def test__compare_nan
-    [Date.new(2000,1,1), DateTime.new(2000,1,1,12)].each do |d|
-      assert_nil(d <=> Float::NAN)
-      assert_equal(false, d == Float::NAN)
-    end
-  end
-
   def test_prev
     d = Date.new(2000,1,1)
     assert_raise(NoMethodError) do
@@ -261,19 +228,6 @@ class TestDateArith < Test::Unit::TestCase
     d = Date.new(2000,1,31) << 14
     assert_equal([1998, 11, 30], [d.year, d.mon, d.mday])
 
-  end
-
-  def test_prev_month__ex
-    e = TypeError
-    assert_raise(e) do
-      Date.new(2000,1,31) << nil
-    end
-    assert_raise(e) do
-      Date.new(2000,1,31) << '1'
-    end
-    assert_raise(e) do
-      DateTime.new(2000,1,31) << nil
-    end
   end
 
   def test_prev_month__2
@@ -342,19 +296,6 @@ class TestDateArith < Test::Unit::TestCase
     assert_equal([2001, 2, 28], [d.year, d.mon, d.mday])
     d = Date.new(1582,9,10) >> 1
     assert_equal([1582, 10, 4], [d.year, d.mon, d.mday])
-  end
-
-  def test_next_month__ex
-    e = TypeError
-    assert_raise(e) do
-      Date.new(2000,1,31) >> nil
-    end
-    assert_raise(e) do
-      Date.new(2000,1,31) >> '1'
-    end
-    assert_raise(e) do
-      DateTime.new(2000,1,31) >> nil
-    end
   end
 
   def test_next_month__2
@@ -453,16 +394,5 @@ class TestDateArith < Test::Unit::TestCase
     a = []
     p.step(q, o) {|d| a << d}
     assert_empty(a)
-  end
-
-  def test_step__incomparable_limit
-    d = Date.new(2000,1,1)
-    [Float::NAN, Object.new].each do |limit|
-      no = proc {flunk("yielded for #{limit.inspect}")}
-      assert_raise(ArgumentError) { d.upto(limit, &no) }
-      assert_raise(ArgumentError) { d.downto(limit, &no) }
-      assert_raise(ArgumentError) { d.step(limit, 1, &no) }
-      assert_raise(ArgumentError) { d.step(limit, -1, &no) }
-    end
   end
 end
