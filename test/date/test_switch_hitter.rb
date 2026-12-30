@@ -356,6 +356,22 @@ class TestSH < Test::Unit::TestCase
     assert_equal(false, Date.new(2001,2,3) === Rational('4903886/2'))
   end
 
+  def test_eqeqeq_nan_infinity_and_fraction
+    # Oracle (C ext): === compares jd to the numeric directly (no truncation),
+    # so a non-integral or non-finite operand is simply not equal; it must not
+    # raise. A fractional value close to the jd is false, not truncated.
+    d = Date.jd(10)
+    assert_equal(false, d === Float::NAN)
+    assert_equal(false, d === Float::INFINITY)
+    assert_equal(false, d === (-Float::INFINITY))
+    assert_equal(true,  d === 10)
+    assert_equal(true,  d === 10.0)
+    assert_equal(false, d === 10.5)
+    assert_equal(false, d === 10.9)
+    assert_equal(false, d === Rational(21, 2))
+    assert_equal(true,  d === Rational(20, 2))
+  end
+
   def test_period
     # -5000
     d = Date.new(-5000,1,1)

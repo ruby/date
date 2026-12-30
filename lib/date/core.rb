@@ -1104,7 +1104,10 @@ class Date
   def ===(other)
     case other
     when Numeric
-      jd == other.to_i
+      # Compare jd to the numeric directly, like the C extension: a fractional
+      # value is not truncated (2451943.5 is not equal to jd 2451943), and a
+      # non-finite operand (NaN, Infinity) is simply unequal rather than raising.
+      jd == other
     when Date
       jd == other.jd
     else
