@@ -984,10 +984,18 @@ class DateTime < Date
     def _dt_new_by_frags(hash, sg)
       raise Date::Error, 'invalid date' if hash.nil?
       sg = validate_start(sg) unless sg.equal?(Date::ITALY)
-      hash = sp_rewrite_frags(hash)
-      orig_sec = hash[:sec]
-      hash = sp_complete_frags(DateTime, hash)
-      jd   = sp_valid_date_frags_p(hash, sg)
+      # When the hash has civil fields (year/mon/mday) and neither jd nor yday,
+      # use them directly and ignore any :seconds (%s/%Q), exactly as the C
+      # extension does; the time-of-day comes from the explicitly parsed fields.
+      if !hash[:jd] && !hash[:yday] && hash[:year] && hash[:mon] && hash[:mday]
+        jd = internal_valid_civil?(hash[:year], hash[:mon], hash[:mday], sg)
+        orig_sec = hash[:sec]
+      else
+        hash = sp_rewrite_frags(hash)
+        orig_sec = hash[:sec]
+        hash = sp_complete_frags(DateTime, hash)
+        jd   = sp_valid_date_frags_p(hash, sg)
+      end
       raise Date::Error, 'invalid date' if jd.nil?
 
       h  = hash[:hour] || 0

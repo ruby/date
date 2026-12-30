@@ -857,9 +857,16 @@ class Date
     # Create a Date object from parsed fragment hash.
     def internal_new_by_frags(hash, sg)
       raise Error, 'invalid date' if hash.nil?
-      hash = sp_rewrite_frags(hash)
-      hash = sp_complete_frags(Date, hash)
-      jd   = sp_valid_date_frags_p(hash, sg)
+      # When the hash has civil fields (year/mon/mday) and neither jd nor yday,
+      # use them directly and ignore any :seconds (%s/%Q), exactly as the C
+      # extension does: it only rewrites :seconds into a jd in the other case.
+      if !hash[:jd] && !hash[:yday] && hash[:year] && hash[:mon] && hash[:mday]
+        jd = internal_valid_civil?(hash[:year], hash[:mon], hash[:mday], sg)
+      else
+        hash = sp_rewrite_frags(hash)
+        hash = sp_complete_frags(Date, hash)
+        jd   = sp_valid_date_frags_p(hash, sg)
+      end
       raise Error, 'invalid date' if jd.nil?
       new_from_jd(jd, sg)
     end

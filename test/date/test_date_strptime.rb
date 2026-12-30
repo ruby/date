@@ -106,6 +106,24 @@ class TestDateStrptime < Test::Unit::TestCase
     assert_equal(Date.new(2001, 1, 26), Date.strptime('2001 04 5', '%G %V %u'))
   end
 
+  def test__strptime_civil_fields_ignore_seconds
+    # Oracle (C ext): when the hash has year/mon/mday (and no jd/yday), the
+    # civil fields are used directly and a %s/%Q seconds value is ignored,
+    # rather than the seconds being rewritten into a jd that wins.
+    assert_equal(Date.new(1732, 3, 28),
+                 Date.strptime('02/1732-03-28/-7502111880877', '%M/%F/%Q'))
+    assert_equal(Date.new(1732, 3, 28), Date.strptime('1732-03-28/0', '%F/%Q'))
+    assert_equal(DateTime.new(1732, 3, 28, 0, 2, 0),
+                 DateTime.strptime('02/1732-03-28/-7502111880877', '%M/%F/%Q'))
+    assert_equal(DateTime.new(1732, 3, 28), DateTime.strptime('1732-03-28/0', '%F/%Q'))
+    # With only %Q (no civil fields) the seconds still produce the epoch date.
+    assert_equal(Date.new(1970, 1, 1), Date.strptime('0', '%Q'))
+    assert_equal(DateTime.new(1970, 1, 1), DateTime.strptime('0', '%Q'))
+    # When an ordinal (yday) is present the civil fast path does not apply, so
+    # the seconds win, as in the C extension.
+    assert_equal(Date.new(1970, 1, 1), Date.strptime('2001-050/0', '%Y-%j/%Q'))
+  end
+
   def test__strptime_abdy_fast_path
     # "%a %b %d %Y" has a dedicated fast path in _strptime/strptime.
     assert_equal({wday: 6, mon: 2, mday: 3, year: 2001},
