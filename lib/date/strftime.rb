@@ -84,9 +84,11 @@ class Date
         sc.unscan
       end
 
-      # Record the position just after '%' so the original text can be
-      # restored verbatim if the spec turns out to be invalid.
-      spec_start = sc.charpos
+      # Record the byte position just after '%' so the original text can be
+      # restored verbatim if the spec turns out to be invalid. A byte position
+      # (with #byteslice below) is O(1); a character position/slice is O(n) on a
+      # multibyte format, which made an invalid spec quadratic over the string.
+      spec_start = sc.pos
 
       # Parse flags (bitmask)
       flags = 0
@@ -110,7 +112,7 @@ class Date
       # the spec invalid, so emit what was scanned so far verbatim (as the C
       # extension does) and resume scanning from the stray flag.
       if sc.check(/[-_0^#]/)
-        result << '%' << fmt[spec_start...sc.charpos]
+        result << '%' << fmt.byteslice(spec_start...sc.pos)
         next
       end
 
@@ -118,7 +120,7 @@ class Date
       # here makes the spec invalid. Emit the text up to and including it
       # verbatim (as the C extension does) and resume scanning after it.
       if sc.skip(/\./)
-        result << '%' << fmt[spec_start...sc.charpos]
+        result << '%' << fmt.byteslice(spec_start...sc.pos)
         next
       end
 
@@ -134,7 +136,7 @@ class Date
       # with no conversion character. The C extension emits the original text
       # verbatim rather than collapsing it to a bare '%'.
       if spec.nil?
-        result << '%' << fmt[spec_start...sc.charpos]
+        result << '%' << fmt.byteslice(spec_start...sc.pos)
         next
       end
 
@@ -143,7 +145,7 @@ class Date
       # colons) is invalid, and the C extension emits the original text
       # literally rather than formatting it.
       if colons > 0 && (spec != 'z' || colons > 3)
-        result << '%' << fmt[spec_start...sc.charpos]
+        result << '%' << fmt.byteslice(spec_start...sc.pos)
         next
       end
 
@@ -158,7 +160,7 @@ class Date
           # (e.g. "%O%I" -> "%O" + "%I" formatted). Any other spec char is part
           # of this invalid sequence and is emitted verbatim with it.
           sc.unscan if spec == '%'
-          result << '%' << fmt[spec_start...sc.charpos]
+          result << '%' << fmt.byteslice(spec_start...sc.pos)
           next
         end
       end
@@ -178,7 +180,7 @@ class Date
       else
         # Unknown conversion: emit the original text (flags, width and all)
         # verbatim, as the C extension does.
-        result << '%' << fmt[spec_start...sc.charpos]
+        result << '%' << fmt.byteslice(spec_start...sc.pos)
       end
     end
 

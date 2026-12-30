@@ -2,8 +2,21 @@
 require 'test/unit'
 require 'date'
 require 'rbconfig/sizeof'
+require 'timeout'
 
 class TestDateStrftime < Test::Unit::TestCase
+
+  def test_strftime_non_ascii_invalid_spec_is_linear
+    # A non-ASCII format with many invalid conversions must stay linear: an
+    # earlier implementation used character positions/slicing, which is O(n)
+    # per spec on a multibyte string and made the whole format O(n^2) (seconds
+    # for a modest size). Correct output is each "%q" emitted verbatim.
+    d = Date.new(2001, 2, 3)
+    n = 20000
+    fmt = "あ%q" * n
+    result = Timeout.timeout(5) { d.strftime(fmt) }
+    assert_equal(fmt, result)
+  end
 
   STRFTIME_2001_02_03 = {
     '%A'=>['Saturday',{:wday=>6}],
