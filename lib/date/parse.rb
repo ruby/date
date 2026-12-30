@@ -476,56 +476,8 @@ class Date
         parse_time(str, h)
       end
 
-      # Date parsers: first match wins (goto ok)
-      matched = false
-
-      if !matched && have_alpha && have_digit
-        matched = parse_eu(str, h)
-      end
-
-      if !matched && have_alpha && have_digit
-        matched = parse_us(str, h)
-      end
-
-      if !matched && have_digit && have_dash
-        matched = parse_iso(str, h)
-      end
-
-      if !matched && have_digit && have_dot
-        matched = parse_jis(str, h)
-      end
-
-      if !matched && have_alpha && have_digit && have_dash
-        matched = parse_vms(str, h)
-      end
-
-      if !matched && have_digit && have_slash
-        matched = parse_sla(str, h)
-      end
-
-      if !matched && have_digit && have_dot
-        matched = parse_dot(str, h)
-      end
-
-      if !matched && have_digit
-        matched = parse_iso2(str, h)
-      end
-
-      if !matched && have_digit
-        matched = parse_year(str, h)
-      end
-
-      if !matched && have_alpha
-        matched = parse_mon(str, h)
-      end
-
-      if !matched && have_digit
-        matched = parse_mday(str, h)
-      end
-
-      if !matched && have_digit
-        parse_ddd(str, h)
-      end
+      # Date parsers: first match wins
+      parse_date_patterns(str, h, have_alpha, have_digit, have_dash, have_dot, have_slash)
 
       # Post-processing (always runs after ok label)
       # parse_bc
@@ -897,6 +849,25 @@ class Date
     # ------------------------------------------------------------------
     # _parse sub-parsers (private)
     # ------------------------------------------------------------------
+
+    # Try the date-format parsers in priority order and stop at the first
+    # match (each returns truthy when it matches), which is simpler than
+    # threading a `matched` flag through a chain of `if !matched && ...`.
+    # parse_ddd is the final fallback and its result is not consulted.
+    def parse_date_patterns(str, h, have_alpha, have_digit, have_dash, have_dot, have_slash)
+      return if have_alpha && have_digit             && parse_eu(str, h)
+      return if have_alpha && have_digit             && parse_us(str, h)
+      return if have_digit && have_dash              && parse_iso(str, h)
+      return if have_digit && have_dot               && parse_jis(str, h)
+      return if have_alpha && have_digit && have_dash && parse_vms(str, h)
+      return if have_digit && have_slash             && parse_sla(str, h)
+      return if have_digit && have_dot               && parse_dot(str, h)
+      return if have_digit                           && parse_iso2(str, h)
+      return if have_digit                           && parse_year(str, h)
+      return if have_alpha                           && parse_mon(str, h)
+      return if have_digit                           && parse_mday(str, h)
+      parse_ddd(str, h) if have_digit
+    end
 
     def parse_day(str, h)
       if (m = PARSE_DAYS_RE.match(str))
