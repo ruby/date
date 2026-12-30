@@ -153,6 +153,11 @@ class Date
       if locale_mod
         valid = locale_mod == 'E' ? STRFTIME_E_VALID_CHARS : STRFTIME_O_VALID_CHARS
         unless valid.include?(spec)
+          # A '%' after the modifier starts a new conversion, so put it back and
+          # emit only the invalid "%<...><modifier>", matching the C extension
+          # (e.g. "%O%I" -> "%O" + "%I" formatted). Any other spec char is part
+          # of this invalid sequence and is emitted verbatim with it.
+          sc.unscan if spec == '%'
           result << '%' << fmt[spec_start...sc.charpos]
           next
         end

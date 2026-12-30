@@ -264,6 +264,21 @@ class TestDateStrftime < Test::Unit::TestCase
     end
   end
 
+  def test_strftime_locale_modifier_followed_by_percent
+    # Oracle (C ext): when a locale modifier (%E/%O) is immediately followed by
+    # '%', the '%' starts a new conversion. The invalid "%E"/"%O" is emitted
+    # verbatim and the following conversion is still formatted.
+    d = Date.new(2001, 2, 3)
+    assert_equal('%O12', d.strftime('%O%I'))
+    assert_equal('%E12', d.strftime('%E%I'))
+    assert_equal('%O03', d.strftime('%O%d'))
+    assert_equal('AM%O12', d.strftime('%p%O%I'))
+    # Sanity: a valid modifier conversion and an invalid-letter case are unchanged.
+    assert_equal('12', d.strftime('%OI'))
+    assert_equal('%EI', d.strftime('%EI'))
+    assert_equal('%O', d.strftime('%O'))
+  end
+
   def test_strftime_invalid_encoding_format
     # An invalid byte sequence in the format string is emitted verbatim
     # instead of raising, matching the C extension.
