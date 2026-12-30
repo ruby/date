@@ -590,11 +590,10 @@ class DateTime < Date
   # Returns a Time object which denotes self.
   def to_time
     y, m, d = self.class.__send__(:jd_to_gregorian, @jd)
-    if @of == 0
-      Time.utc(y, m, d, @hour, @min, @sec + @sec_fraction)
-    else
-      Time.new(y, m, d, @hour, @min, @sec + @sec_fraction, @of)
-    end
+    # Build the Time at this offset even when it is zero. The C extension
+    # returns a fixed-offset +00:00 Time (whose #utc? is false), not a UTC
+    # Time, so Time.utc must not be used here.
+    Time.new(y, m, d, @hour, @min, @sec + @sec_fraction, @of)
   end
 
   # ---------------------------------------------------------------------------

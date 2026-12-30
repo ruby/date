@@ -66,6 +66,15 @@ class TestDateConv < Test::Unit::TestCase
     assert_equal(d.jd, t.to_date.jd)
   end
 
+  def test_to_time__from_datetime_zero_offset_is_not_utc
+    # Oracle (C ext): a DateTime with a zero offset converts to a fixed +00:00
+    # Time, not a UTC Time, so #utc? is false while the offset is 0.
+    t = DateTime.new(2001, 2, 3, 4, 5, 6, 0).to_time
+    assert_equal(false, t.utc?)
+    assert_equal(0, t.utc_offset)
+    assert_equal([2001, 2, 3, 4, 5, 6], [t.year, t.mon, t.mday, t.hour, t.min, t.sec])
+  end
+
   def test_to_time__from_datetime
     d = DateTime.new(2004, 9, 19, 1, 2, 3, 8.to_r/24) + 456789.to_r/86400000000
     t = d.to_time
