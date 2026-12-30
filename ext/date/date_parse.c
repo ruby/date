@@ -1084,6 +1084,11 @@ parse_iso(VALUE str, VALUE hash)
     SUBS(str, pat, parse_iso_cb);
 }
 
+#ifndef TIGHT_PARSER
+/* the end of a word, or the T before a time */
+#define ISO_DATE_END "(?=\\b|[Tt](?![A-Za-z]))"
+#endif
+
 static int
 parse_iso21_cb(VALUE m, VALUE hash)
 {
@@ -1107,7 +1112,7 @@ parse_iso21(VALUE str, VALUE hash)
 {
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"\\b(\\d{2}|\\d{4})?-?w(\\d{2})(?:-?(\\d))?\\b"
+	"\\b(\\d{2}|\\d{4})?-?w(\\d{2})(?:-?(\\d))?" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1137,7 +1142,7 @@ parse_iso22(VALUE str, VALUE hash)
 {
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"-w-(\\d)\\b"
+	"-w-(\\d)" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1172,7 +1177,7 @@ parse_iso23(VALUE str, VALUE hash)
 {
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"--(\\d{2})?-(\\d{2})\\b"
+	"--(\\d{2})?-(\\d{2})" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1207,7 +1212,7 @@ parse_iso24(VALUE str, VALUE hash)
 {
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"--(\\d{2})(\\d{2})?\\b"
+	"--(\\d{2})(\\d{2})?" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1241,7 +1246,7 @@ parse_iso25(VALUE str, VALUE hash)
 {
     static const char pat0_source[] =
 #ifndef TIGHT_PARSER
-	"[,.](\\d{2}|\\d{4})-\\d{3}\\b"
+	"[,.](\\d{2}|\\d{4})-\\d{3}" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1253,7 +1258,7 @@ parse_iso25(VALUE str, VALUE hash)
     static VALUE pat0 = Qnil;
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"\\b(\\d{2}|\\d{4})-(\\d{3})\\b"
+	"\\b(\\d{2}|\\d{4})-(\\d{3})" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1287,7 +1292,7 @@ parse_iso26(VALUE str, VALUE hash)
 {
     static const char pat0_source[] =
 #ifndef TIGHT_PARSER
-	"\\d-\\d{3}\\b"
+	"\\d-\\d{3}" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
@@ -1299,7 +1304,7 @@ parse_iso26(VALUE str, VALUE hash)
     static VALUE pat0 = Qnil;
     static const char pat_source[] =
 #ifndef TIGHT_PARSER
-	"\\b-(\\d{3})\\b"
+	"\\b-(\\d{3})" ISO_DATE_END
 #else
 	BOS
 	FPW_COM FPT_COM
