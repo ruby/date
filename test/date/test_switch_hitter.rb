@@ -365,6 +365,42 @@ class TestSH < Test::Unit::TestCase
     assert_equal('-4712-01-01', d.to_s)
   end
 
+  # A named subclass (Marshal cannot dump an anonymous class) that overrides
+  # #initialize with the public civil arity and calls super.
+  class CustomDate < Date
+    attr_reader :extra
+    def initialize(y = 2000, m = 1, d = 1)
+      @extra = :set
+      super
+    end
+  end
+
+  def test_subclass_with_custom_initialize
+    # Oracle (C ext): Date.new routes the public civil arguments to a
+    # subclass's #initialize (so a custom initialize runs and super works),
+    # while internal construction (.jd, #+, #dup, Marshal) keeps the subclass
+    # and does NOT invoke #initialize.
+    d = CustomDate.new(2001, 2, 3)
+    assert_equal('2001-02-03', d.to_s)
+    assert_equal(:set, d.extra)
+    assert_instance_of(CustomDate, d)
+    assert_equal('2000-01-01', CustomDate.new.to_s)
+
+    j = CustomDate.jd(2451545)
+    assert_equal('2000-01-01', j.to_s)
+    assert_instance_of(CustomDate, j)
+
+    plus = d + 1
+    assert_equal('2001-02-04', plus.to_s)
+    assert_instance_of(CustomDate, plus)
+
+    assert_instance_of(CustomDate, d.dup)
+
+    rt = Marshal.load(Marshal.dump(d))
+    assert_instance_of(CustomDate, rt)
+    assert_equal('2001-02-03', rt.to_s)
+  end
+
   def test_eqeqeq_nan_infinity_and_fraction
     # Oracle (C ext): === compares jd to the numeric directly (no truncation),
     # so a non-integral or non-finite operand is simply not equal; it must not

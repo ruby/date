@@ -12,34 +12,17 @@ class Date
 
   class << self
     # Same as Date.new.
-    def civil(year = -4712, month = 1, day = 1, start = ITALY)
-      start = validate_start(start) unless start.equal?(ITALY)
-      if Integer === year && Integer === month && Integer === day &&
-         month >= 1 && month <= 12 && day >= 1 && day <= 28
-        # Days 1..28 exist in every month of both the Julian and Gregorian
-        # calendars, so such a date can only be invalid if it falls in the gap
-        # skipped at the calendar reform (gregorian jd < start <= julian jd).
-        # Inline civil_to_jd so the reform gap can be detected without a second
-        # pass: keep both the Gregorian and Julian Julian Day numbers.
-        yy = month <= 2 ? year - 1 : year
-        gjd_base = (1461 * (yy + 4716)) / 4 + GJD_MONTH_OFFSET[month] + day
-        a = yy / 100
-        gjd = gjd_base - 1524 + 2 - a + a / 4
-        if gjd >= start
-          # month/day are in the 1..12 / 1..28 fast-path range, so year, month
-          # and day are already the final civil fields; cache them directly.
-          return new_from_jd(gjd, start, year, month, day)
-        else
-          jjd = gjd_base - 1524
-          return new_from_jd(jjd, start, year, month, day) if jjd < start
-          # gjd < start <= jjd: date falls in the reform gap; fall through to
-          # civil_fallback, which raises "invalid date".
-        end
-      end
-      civil_fallback(year, month, day, start)
+    # Build a Date directly from an already-computed Julian Day number,
+    # bypassing the public #initialize (the civil constructor). The internal
+    # factories (.jd, .ordinal, .commercial, arithmetic and Marshal) use this
+    # so that a subclass overriding #initialize is never invoked for internal
+    # construction, matching the C extension. +year+/+month+/+day+ are cached
+    # when the caller already knows them, and left nil to be computed lazily.
+    def new_from_jd(jd, sg, year = nil, month = nil, day = nil)
+      obj = allocate
+      obj.__send__(:init_from_jd, jd, sg, year, month, day)
+      obj
     end
-
-    alias_method :new_from_jd, :new
     private :new_from_jd
 
     # call-seq:
@@ -63,7 +46,11 @@ class Date
     # See argument {start}[rdoc-ref:language/calendars.rdoc@Argument+start].
     #
     # Related: Date.jd.
-    alias_method :new, :civil
+    #
+    # Date.new is the default Class#new, so it allocates and calls the public
+    # civil #initialize; Date.civil is an alias. A subclass may therefore
+    # override #initialize to receive these civil arguments and call super.
+    alias_method :civil, :new
 
     # call-seq:
     #   Date.valid_civil?(year, month, mday, start = Date::ITALY) -> true or false
@@ -112,9 +99,7 @@ class Date
     def jd(jd = 0, start = ITALY)
       jd = convert_numeric_to_int(jd, "jd")
       start = validate_start(start) unless start.equal?(ITALY)
-      obj = allocate
-      obj.__send__(:initialize, jd, start)
-      obj
+      new_from_jd(jd, start)
     end
 
     # call-seq:
@@ -383,13 +368,16 @@ class Date
       ITALY.to_f
     end
 
+    # Validate civil year/month/day (the general, non-fast-path case) and
+    # return the Julian Day number, raising "invalid date" when invalid. The
+    # caller sets the instance state from the returned jd.
     def civil_fallback(year, month, day, start)
       day   = convert_numeric_to_int(day, "day")
       month = convert_numeric_to_int(month, "month")
       year  = convert_numeric_to_int(year, "year")
       jd = internal_valid_civil?(year, month, day, start)
       raise Date::Error, "invalid date" unless jd
-      new_from_jd(jd, start)
+      jd
     end
 
     # ---------------------------------------------------------------------------
@@ -1523,19 +1511,19 @@ class Date
       # Format 1.4/1.6: [jd_like, sg_or_bool]
       jd_like, sg_or_bool = array
       sg = sg_or_bool == true ? GREGORIAN : (sg_or_bool == false ? JULIAN : sg_or_bool.to_f)
-      initialize(jd_like.to_i, sg)
+      init_from_jd(jd_like.to_i, sg)
     when 3
       # Format 1.8: [ajd, of, sg]. A Date has no fraction, so take the whole day.
       ajd, _of, sg = array
       sg = normalize_start(sg)
-      initialize((ajd + 0.5r).floor, sg)
+      init_from_jd((ajd + 0.5r).floor, sg)
     when 6
       # Current format: [nth, jd, df, sf, of, sg]; a Date ignores df/sf.
       # The C extension's jd is within one period; add back the whole periods
       # counted by nth (our own dumps use nth = 0, so this is then a no-op).
       nth, jd, _df, _sf, _of, sg = array
       jd += nth * CM_PERIOD unless nth == 0
-      initialize(jd, normalize_start(sg))
+      init_from_jd(jd, normalize_start(sg))
     else
       raise TypeError, "invalid marshal data"
     end
@@ -1826,7 +1814,42 @@ class Date
     sg.is_a?(Infinity) ? sg.to_f : sg
   end
 
-  def initialize(jd, sg, year = nil, month = nil, day = nil)
+  # Public civil constructor. Date.new / Date.civil allocate and call this
+  # (via Class#new) with the civil arguments, so a subclass may override
+  # #initialize, receive them, and call super -- matching the C extension.
+  # Internal construction from a Julian Day number goes through Date.new_from_jd
+  # and never reaches here, so #+, Marshal, #dup and friends do not invoke a
+  # subclass's #initialize.
+  def initialize(year = -4712, month = 1, day = 1, start = ITALY)
+    start = self.class.__send__(:validate_start, start) unless start.equal?(ITALY)
+    if Integer === year && Integer === month && Integer === day &&
+       month >= 1 && month <= 12 && day >= 1 && day <= 28
+      # Fast path: days 1..28 exist in every month of both the Julian and
+      # Gregorian calendars, so such a date can only be invalid if it falls in
+      # the gap skipped at the calendar reform (gregorian jd < start <= julian
+      # jd). Inline civil_to_jd so the reform gap can be detected without a
+      # second pass: keep both the Gregorian and Julian Julian Day numbers.
+      yy = month <= 2 ? year - 1 : year
+      gjd_base = (1461 * (yy + 4716)) / 4 + GJD_MONTH_OFFSET[month] + day
+      a = yy / 100
+      gjd = gjd_base - 1524 + 2 - a + a / 4
+      if gjd >= start
+        # month/day are in the fast-path range, so year/month/day are already
+        # the final civil fields; cache them directly.
+        return init_from_jd(gjd, start, year, month, day)
+      else
+        jjd = gjd_base - 1524
+        return init_from_jd(jjd, start, year, month, day) if jjd < start
+        # gjd < start <= jjd: date falls in the reform gap; fall through to the
+        # general check, which raises "invalid date".
+      end
+    end
+    init_from_jd(self.class.__send__(:civil_fallback, year, month, day, start), start)
+  end
+
+  # Set the internal state from an already-computed Julian Day number. Used by
+  # the public #initialize and by Date.new_from_jd for internal construction.
+  def init_from_jd(jd, sg, year = nil, month = nil, day = nil)
     @jd            = jd
     # Store the cutover as a Float. Keeps #start, #hash and marshal output
     # consistent regardless of whether the caller passed an Integer (e.g. ITALY)
@@ -1834,16 +1857,16 @@ class Date
     # normalized +sg+ (see Date.validate_start); internal callers pass an
     # already-valid @start, so no re-validation happens on this hot path.
     @start         = sg.to_f
-    # Cache the civil fields when the caller already knows them (Date.new via
-    # the fast path passes them), so #year/#month/#day need not recompute them.
-    # When unknown they stay nil and are computed lazily by #internal_civil.
-    # Every instance assigns all three here, so the object shape is stable
-    # regardless of which path constructed it. (yday/cweek/cwyear are not
-    # cached; see #yday/#cweek.)
+    # Cache the civil fields when the caller already knows them (the fast path
+    # passes them), so #year/#month/#day need not recompute them. When unknown
+    # they stay nil and are computed lazily by #internal_civil. Every instance
+    # assigns all three here, so the object shape is stable regardless of which
+    # path constructed it. (yday/cweek/cwyear are not cached; see #yday/#cweek.)
     @year          = year
     @month         = month
     @day           = day
   end
+  private :init_from_jd
 
   def internal_civil
     return if @year
