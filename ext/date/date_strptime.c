@@ -315,6 +315,7 @@ date__strptime_internal(const char *str, size_t slen,
 		    if (sign == -1)
 			n = f_negate(n);
 		    set_hash("cwyear", n);
+		    del_hash("_cwyear2");
 		    goto matched;
 		}
 
@@ -326,9 +327,7 @@ date__strptime_internal(const char *str, size_t slen,
 		    if (!valid_range_p(n, 0, 99))
 			fail();
 		    set_hash("cwyear",n);
-		    if (NIL_P(ref_hash("_cent")))
-			set_hash("_cent",
-				 INT2FIX(f_ge_p(n, INT2FIX(69)) ? 19 : 20));
+		    set_hash("_cwyear2", Qtrue);
 		    goto matched;
 		}
 
@@ -577,6 +576,7 @@ date__strptime_internal(const char *str, size_t slen,
 		    if (sign == -1)
 			n = f_negate(n);
 		    set_hash("year", n);
+		    del_hash("_year2");
 		    goto matched;
 		}
 
@@ -591,9 +591,7 @@ date__strptime_internal(const char *str, size_t slen,
 		    if (sign == -1)
 			n = f_negate(n);
 		    set_hash("year", n);
-		    if (NIL_P(ref_hash("_cent")))
-			set_hash("_cent",
-				 INT2FIX(f_ge_p(n, INT2FIX(69)) ? 19 : 20));
+		    set_hash("_year2", Qtrue);
 		    goto matched;
 		}
 
@@ -673,6 +671,14 @@ date__strptime_internal(const char *str, size_t slen,
     return si;
 }
 
+static VALUE
+add_century(VALUE year, VALUE cent)
+{
+    if (NIL_P(cent))
+	cent = INT2FIX(f_ge_p(year, INT2FIX(69)) ? 19 : 20);
+    return f_add(year, f_mul(cent, INT2FIX(100)));
+}
+
 VALUE
 date__strptime(const char *str, size_t slen,
 	       const char *fmt, size_t flen,
@@ -693,17 +699,12 @@ date__strptime(const char *str, size_t slen,
 	set_hash("leftover", s);
     }
 
+    /* only the years without a century, from %g and %y */
     cent = del_hash("_cent");
-    if (!NIL_P(cent)) {
-	VALUE year;
-
-	year = ref_hash("cwyear");
-	if (!NIL_P(year))
-	    set_hash("cwyear", f_add(year, f_mul(cent, INT2FIX(100))));
-	year = ref_hash("year");
-	if (!NIL_P(year))
-	    set_hash("year", f_add(year, f_mul(cent, INT2FIX(100))));
-    }
+    if (!NIL_P(del_hash("_cwyear2")))
+	set_hash("cwyear", add_century(ref_hash("cwyear"), cent));
+    if (!NIL_P(del_hash("_year2")))
+	set_hash("year", add_century(ref_hash("year"), cent));
 
     merid = del_hash("_merid");
     if (!NIL_P(merid)) {
