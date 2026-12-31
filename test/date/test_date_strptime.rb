@@ -68,10 +68,12 @@ class TestDateStrptime < Test::Unit::TestCase
   STRFTIME_2001_02_03.update(STRFTIME_2001_02_03_GNUext)
 
   def test__strptime_zone_offset_validation
-    # Compact +HHMM is accepted as given; the colon form +HH:MM is
-    # range-checked (hour > 23 or minute > 59 -> nil), matching the C ext.
-    assert_equal(362340, Date._strptime('2001 +9999', '%Y %z')[:offset])
-    assert_equal(90000, Date._strptime('2001 +2500', '%Y %z')[:offset])
+    # A multi-field compact form (3+ digits) is range-checked like the colon
+    # form (hour > 23 or minute > 59 -> nil), matching the C extension; a bare
+    # hour is accepted as given.
+    assert_nil(Date._strptime('2001 +9999', '%Y %z')[:offset])
+    assert_nil(Date._strptime('2001 +2500', '%Y %z')[:offset])
+    assert_equal(356400, Date._strptime('2001 +99', '%Y %z')[:offset])
     assert_equal(25200, Date._strptime('2001 +07:00', '%Y %z')[:offset])
     assert_nil(Date._strptime('2001 +12:60', '%Y %z')[:offset])
     assert_nil(Date._strptime('2001 +99:99', '%Y %z')[:offset])

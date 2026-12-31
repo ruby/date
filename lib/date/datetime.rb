@@ -1070,7 +1070,14 @@ class DateTime < Date
     def _parse_offset(offset)
       case offset
       when String
-        Date.__send__(:offset_str_to_sec, offset)
+        sec = Date.__send__(:offset_str_to_sec, offset)
+        # A parsed zone may exceed +/- one day (e.g. a bare "+99"); the C
+        # extension ignores an out-of-range offset just like the numeric forms.
+        if sec < -86400 || sec > 86400
+          warn("invalid offset is ignored", uplevel: 0) if $VERBOSE
+          return 0
+        end
+        sec
       when Integer
         # Only whole-day offsets of -1, 0, or 1 are valid; anything else is
         # ignored (offset 0), matching the C extension.

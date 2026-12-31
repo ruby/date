@@ -475,9 +475,10 @@ class Date
           sign = md[1] == '-' ? -1 : 1
           h = md[2].to_i
           m = md[4].to_i
-          # Only the colon form (+HH:MM) is range-checked, matching the C
-          # extension; the compact form (+HHMM) is accepted as-is.
-          return nil if !md[3].empty? && (h > 23 || m > 59)
+          # A 4-digit run is a multi-field form (two fields), so both the
+          # compact (+HHMM) and colon (+HH:MM) forms are range-checked, as the
+          # C extension does for any zone with 3 or more digits.
+          return nil if h > 23 || m > 59
           return sign * (h * 3600 + m * 60)
         end
       elsif len == 1 && (c0 == 'Z' || c0 == 'z')
@@ -533,6 +534,10 @@ class Date
         h      = digits[0, 2 - dlen % 2].to_i
         mn     = dlen >= 3 ? digits[2 - dlen % 2, 2].to_i : 0
         sc     = dlen >= 5 ? digits[4 - dlen % 2, 2].to_i : 0
+        # The multi-field compact form (3+ digits) range-checks each field,
+        # like the C extension. A bare hour (1-2 digits) is left unchecked; a
+        # large value is clamped later by the constructor's +/- one day limit.
+        return nil if dlen >= 3 && (h > 23 || mn > 59 || sc > 59)
         sign * (h * 3600 + mn * 60 + sc)
       else
         nil

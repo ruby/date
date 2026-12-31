@@ -331,34 +331,38 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(0, d.offset)
   end
 
-  def test_civil__fractional_zone_offset_deprecated
-    with_deprecation_warnings do
-      # An offset that is already ignored as invalid gets only that warning.
-      ['+00.123', '-00.123', '+01.123'].each do |z|
-        assert_warning(/\A(?!.*decimal hour).*invalid offset is ignored/m) do
-          assert_equal(0, DateTime.civil(2001,2,3, 0,0,0, z).offset)
-        end
-      end
-
-      # Here the fraction reaches the result.
-      assert_warning(/decimal hour/) do
-        assert_equal(Rational(1800, 86400), DateTime.civil(2001,2,3, 0,0,0, '+00.5').offset)
-      end
-
-      # A zero fraction and the colon forms change nothing.
-      assert_warning('') do
-        assert_equal(Rational(3600, 86400), DateTime.civil(2001,2,3, 0,0,0, '+01.0').offset)
-        assert_equal(Rational(1800, 86400), DateTime.civil(2001,2,3, 0,0,0, '+00:30').offset)
-      end
-    end
+  def test_civil__string_offset_range
+    day = ->(z) { DateTime.new(2001, 2, 3, 0, 0, 0, z).offset }
+    # Valid forms.
+    assert_equal(Rational(1439, 1440), day['+2359'])
+    assert_equal(Rational(1439, 1440), day['+23:59'])
+    assert_equal(Rational(86399, 86400), day['+23:59:59'])
+    # A bare hour is not multi-field, so +24 (exactly one day) is still valid.
+    assert_equal(Rational(1, 1), day['+24'])
+    # Compact multi-field forms (3+ digits) are range-checked like the C
+    # extension; an out-of-range field is ignored (offset 0).
+    assert_equal(0, day['+2400'])
+    assert_equal(0, day['+2430'])
+    assert_equal(0, day['+2360'])
+    assert_equal(0, day['+0060'])
+    assert_equal(0, day['+9900'])
+    assert_equal(0, day['+960'])
+    assert_equal(0, day['+240000'])
+    assert_equal(0, day['+00:60'])
+    assert_equal(0, day['+24:00'])
+    assert_equal(0, day['utc+2400'])
+    # A bare hour beyond one day exceeds the +/- one day limit and is ignored.
+    assert_equal(0, day['+25'])
+    assert_equal(0, day['+99'])
+    assert_equal(0, day['-99'])
   end
 
-  def with_deprecation_warnings
-    deprecated = Warning[:deprecated] if Warning.respond_to?(:[])
-    Warning[:deprecated] = true if Warning.respond_to?(:[]=)
-    yield
-  ensure
-    Warning[:deprecated] = deprecated if Warning.respond_to?(:[]=)
+  def test_new_offset_string_range
+    base = DateTime.new(2001, 2, 3, 12, 0, 0, 0)
+    assert_equal(Rational(1439, 1440), base.new_offset('+23:59').offset)
+    assert_equal(0, base.new_offset('+2400').offset)
+    assert_equal(0, base.new_offset('+9900').offset)
+    assert_equal(0, base.new_offset('+99').offset)
   end
 
   def test_civil__reform

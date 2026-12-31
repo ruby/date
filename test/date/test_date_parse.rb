@@ -143,6 +143,16 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal(['-9900', nil],   def_off['-9900'])
     assert_equal(['+1260', nil],   def_off['+1260'])
     assert_equal(['+24:00', nil],  def_off['+24:00'])
+    # Variable-length compact forms (3 and 6 digits) and a gmt/utc prefix are
+    # range-checked too.
+    assert_equal(['+960', nil],      def_off['+960'])
+    assert_equal(['+240000', nil],   def_off['+240000'])
+    assert_equal(['+235960', nil],   def_off['+235960'])
+    assert_equal(['utc+2400', nil],  def_off['utc+2400'])
+    # A bare hour is not multi-field, so it is not range-checked here (the
+    # parser keeps the raw seconds; a constructor applies the day limit).
+    assert_equal(['+99', 356400],    def_off['+99'])
+    assert_equal(['+24', 86400],     def_off['+24'])
   end
 
   def test__rfc2822_folding_whitespace
