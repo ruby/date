@@ -172,4 +172,16 @@ class TestDateMarshal < Test::Unit::TestCase
     load = YAML.respond_to?(:unsafe_load) ? :unsafe_load : :load
     assert_raise(TypeError) { YAML.public_send(load, doc) }
   end
+
+  def test_marshal_load_array_mutated_by_to_int
+    a = [0, nil, 0, 0, 0, 0.0]
+    o = Object.new
+    o.define_singleton_method(:to_int) do
+      a.replace([0])
+      0
+    end
+    a[1] = o
+
+    assert_raise(Date::Error) { Date.allocate.marshal_load(a) }
+  end
 end
