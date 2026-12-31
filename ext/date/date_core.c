@@ -1252,7 +1252,7 @@ ins_to_day(int n)
 static int
 safe_mul_p(VALUE x, long m)
 {
-    long ix;
+    rb_len_t ix;
 
     if (!FIXNUM_P(x))
 	return 0;
