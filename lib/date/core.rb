@@ -1770,7 +1770,7 @@ class Date
   #   # => "#<Date: 2001-02-03 ((2451944j,0s,0n),+0s,2299161j)>"
   #
   def inspect
-    "#<Date: #{to_s} ((#{@jd}j,0s,0n),+0s,#{inspect_sg}j)>"
+    "#<#{self.class}: #{to_s} ((#{@jd}j,0s,0n),+0s,#{inspect_sg}j)>"
   end
 
   # Format the start (cutover) for #inspect: "Inf"/"-Inf" for the infinite

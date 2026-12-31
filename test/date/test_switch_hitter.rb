@@ -382,6 +382,18 @@ class TestSH < Test::Unit::TestCase
     assert_equal('-4712-01-02T00:00:00+00:00', (DateTime.allocate + 1).to_s)
   end
 
+  class InspectSubDate < Date; end
+  class InspectSubDateTime < DateTime; end
+
+  def test_inspect_uses_actual_class_name
+    # Oracle (C ext): #inspect names the receiver's actual class, not a
+    # hard-coded "Date"/"DateTime", so subclasses show their own name.
+    assert_match(/\A#<Date: /, Date.jd(0).inspect)
+    assert_match(/\A#<DateTime: /, DateTime.jd(0).inspect)
+    assert_match(/\A#<TestSH::InspectSubDate: /, InspectSubDate.jd(0).inspect)
+    assert_match(/\A#<TestSH::InspectSubDateTime: /, InspectSubDateTime.jd(0).inspect)
+  end
+
   # A named subclass (Marshal cannot dump an anonymous class) that overrides
   # #initialize with the public civil arity and calls super.
   class CustomDate < Date
