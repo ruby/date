@@ -334,11 +334,7 @@ class Date
         h[:year] = m[2].to_i + era_offset
         h[:mon]  = m[3].to_i
         h[:mday] = m[4].to_i
-        h[:hour] = m[5].to_i if m[5]
-        h[:min]  = m[6].to_i if m[6]
-        h[:sec]  = m[7].to_i if m[7]
-        h[:sec_fraction] = parse_sec_fraction(m[8]) if m[8] && !m[8].empty?
-        parse_zone_and_offset(m[9], h) if m[9]
+        parse_time_fields(h, m, 5)
       else
         h = _iso8601(string, limit: limit)
       end

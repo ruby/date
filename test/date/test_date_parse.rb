@@ -1320,6 +1320,24 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._jisx0301('H13.02.03T04:05:06.07+0100'.to_sym)}
   end
 
+  def test__jisx0301__empty_sec_fraction
+    # A fractional-second separator with no digits (a trailing "." or ",")
+    # yields a sec_fraction of 0, matching the C extension.
+    h = Date._jisx0301('H13.02.03T04:05:06.')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    h = Date._jisx0301('H13.02.03T04:05:06,')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    h = Date._jisx0301('H13.02.03T04:05:06.+0100')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), 3600],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    # A non-empty fraction is unaffected.
+    h = Date._jisx0301('H13.02.03T04:05:06.07')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(7, 100), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+  end
+
   def test_iso8601
     assert_instance_of(Date, Date.iso8601)
     assert_instance_of(DateTime, DateTime.iso8601)
