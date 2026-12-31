@@ -321,7 +321,9 @@ class Date
     def today(start = ITALY)
       start = validate_start(start) unless start.equal?(ITALY)
       t = Time.now
-      jd = civil_to_jd(t.year, t.mon, t.mday, start)
+      # Time is proleptic Gregorian, so convert the civil date as Gregorian to
+      # get the absolute Julian Day; +start+ only affects how it is displayed.
+      jd = gregorian_to_jd(t.year, t.mon, t.mday)
       new_from_jd(jd, start)
     end
 
