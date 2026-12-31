@@ -417,31 +417,13 @@ class Date
     end
 
     def internal_strptime_ymd_to_date(str, sg)
-      slen = str.bytesize
-
-      # Fast path for exactly "YYYY-MM-DD" (10 chars, positive 4-digit year)
-      if slen == 10 && /\A\d{4}-\d{2}-\d{2}\z/.match?(str)
-        year = str.byteslice(0, 4).to_i
-        mon  = str.byteslice(5, 2).to_i
-        mday = str.byteslice(8, 2).to_i
-        if mon >= 1 && mon <= 12 && mday >= 1 && mday <= 31
-          jd = internal_valid_civil?(year, mon, mday, sg)
-          return jd ? new_from_jd(jd, sg) : nil
-        end
-        return nil
-      end
-
-      # General path for signed years, non-standard lengths
-      m = /\A([+-]?\d+)-(\d{1,2})-(\d{1,2})\z/.match(str)
-      return nil unless m
-      year = m[1].to_i
-      mon  = m[2].to_i
-      mday = m[3].to_i
-      return nil if mon < 1 || mon > 12 || mday < 1 || mday > 31
-
-      jd = internal_valid_civil?(year, mon, mday, sg)
-      return nil unless jd
-      new_from_jd(jd, sg)
+      # Parse with internal_strptime_ymd and build a Date only when the whole
+      # string was consumed (no leftover), which is what the strptime fast path
+      # for %F / %Y-%m-%d requires.
+      hash = internal_strptime_ymd(str)
+      return nil if hash.nil? || hash.key?(:leftover)
+      jd = internal_valid_civil?(hash[:year], hash[:mon], hash[:mday], sg)
+      jd && new_from_jd(jd, sg)
     end
 
     # Parse zone from string at position si; update hash[:zone] and hash[:offset].
