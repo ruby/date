@@ -68,6 +68,12 @@ class Date
     # Related: Date._strptime (returns a hash).
     def strptime(string = '-4712-01-01', format = '%F', start = ITALY)
       str = to_string_value(string)
+      # The fast path below matches a regexp against the string, so reject a
+      # non-ASCII-compatible encoding here, the same way _strptime does, rather
+      # than letting it raise an encoding error.
+      unless str.encoding.ascii_compatible?
+        raise ArgumentError, "string should have ASCII compatible encoding"
+      end
       start = validate_start(start) unless start.equal?(ITALY)
       # Fast path for the most common format. It matches only when the whole
       # string is exactly that shape; anything else (e.g. trailing text that

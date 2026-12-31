@@ -119,6 +119,18 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal('format should have ASCII compatible encoding', e.message)
   end
 
+  def test_strptime_requires_ascii_compatible_encoding
+    # Oracle (C ext): the public Date.strptime raises ArgumentError too, even on
+    # its default/fast-path format, rather than a regexp encoding error.
+    u = '2001-02-03'.encode('UTF-16LE')
+    e = assert_raise(ArgumentError) { Date.strptime(u) }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date.strptime(u, '%F') }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date.strptime('2001-02-03', '%F'.encode('UTF-16LE')) }
+    assert_equal('format should have ASCII compatible encoding', e.message)
+  end
+
   def test__parse_out_of_range_offset_is_nil
     # Oracle (C ext): an offset with hour >= 24 or minute >= 60 is invalid; the
     # zone string is kept but :offset is nil, for both the compact and colon
