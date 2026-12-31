@@ -260,11 +260,33 @@ date__strptime_internal(const char *str, size_t slen,
 	      case 'C':
 		{
 		    VALUE n;
+		    int sign = 1;
+		    size_t width = 2;
 
-		    if (NUM_PATTERN_P())
-			READ_DIGITS(n, 2);
+		    if (si < slen && issign(str[si])) {
+			if (str[si] == '-')
+			    sign = -1;
+			si++;
+		    }
+		    if (NUM_PATTERN_P()) {
+			/* A negative century is printed with a sign and no fixed
+			 * width, so "%C%y" for year -1 is "-199". Leave the digits
+			 * that belong to the following numeric field. */
+			if (sign == -1) {
+			    size_t run = 0;
+			    while (si + run < slen && ISDIGIT((unsigned char)str[si + run]))
+				run++;
+			    if (run > 2)
+				width = run - 2;
+			    else if (run > 0)
+				width = 1;
+			}
+			READ_DIGITS(n, width);
+		    }
 		    else
 			READ_DIGITS_MAX(n);
+		    if (sign == -1)
+			n = f_negate(n);
 		    set_hash("_cent", n);
 		    goto matched;
 		}

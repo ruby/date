@@ -389,6 +389,24 @@ class TestDateStrptime < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec, d.sec_fraction])
   end
 
+  def test_strptime__signed_century
+    d = Date.new(-1, 12, 31)
+    assert_equal(d, Date.strptime(d.strftime('%C%y-%m-%d'), '%C%y-%m-%d'))
+    assert_equal(d, Date.strptime(d.strftime('%C-%y-%m-%d'), '%C-%y-%m-%d'))
+    assert_equal({:year=>-1, :mon=>12, :mday=>31},
+                 Date._strptime('-199-12-31', '%C%y-%m-%d'))
+    assert_equal({:year=>-1, :mon=>12, :mday=>31},
+                 Date._strptime('-1-99-12-31', '%C-%y-%m-%d'))
+
+    (Date.new(-2000, 1, 1)..Date.new(1, 1, 10)).each do |day|
+      ['%C%y-%m-%d', '%C-%y-%m-%d'].each do |fmt|
+        str = day.strftime(fmt)
+        parsed = Date.strptime(str, fmt)
+        assert_equal(day, parsed, [fmt, day.to_s, str, parsed.to_s].inspect)
+      end
+    end
+  end
+
   def test_strptime__signed_cwyear
     assert_equal({:cwyear=>-1}, Date._strptime('-1', '%G'))
     assert_equal({:cwyear=>-2001, :cweek=>5, :cwday=>7},
