@@ -374,6 +374,9 @@ class Date
     # Related: Date.parse(returns a \Date object).
     def _parse(string, comp = true, limit: 128)
       string = to_string_value(string) unless String === string
+      unless string.encoding.ascii_compatible?
+        raise ArgumentError, "string should have ASCII compatible encoding"
+      end
       return {} if string.empty?
       parse_check_limit(string, limit)
 

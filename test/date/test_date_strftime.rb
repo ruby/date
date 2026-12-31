@@ -311,6 +311,14 @@ class TestDateStrftime < Test::Unit::TestCase
     assert_equal("x%あy", d.strftime("x%あy"))
   end
 
+  def test_strftime_requires_ascii_compatible_format
+    # Oracle (C ext): a format whose encoding is not ASCII compatible (e.g.
+    # UTF-16) raises ArgumentError, not an encoding/regexp error.
+    d = Date.new(2001, 2, 3)
+    e = assert_raise(ArgumentError) { d.strftime('%Y'.encode('UTF-16LE')) }
+    assert_equal('format should have ASCII compatible encoding', e.message)
+  end
+
   def test_strftime__offset
     s = '2006-08-08T23:15:33'
     (-24..24).collect{|x| '%+.2d' % x}.each do |hh|

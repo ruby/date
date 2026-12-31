@@ -19,7 +19,13 @@ class Date
     # Related: Date.strptime (returns a \Date object).
     def _strptime(string, format = '%F')
       string = to_string_value(string)
+      unless string.encoding.ascii_compatible?
+        raise ArgumentError, "string should have ASCII compatible encoding"
+      end
       format = to_string_value(format)
+      unless format.encoding.ascii_compatible?
+        raise ArgumentError, "format should have ASCII compatible encoding"
+      end
       if format == '%F' || format == '%Y-%m-%d'
         return internal_strptime_ymd(string)
       end

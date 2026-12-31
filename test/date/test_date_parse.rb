@@ -100,6 +100,25 @@ class TestDateParse < Test::Unit::TestCase
                  DateTime.parse('20010203T123').to_s)
   end
 
+  def test__parse_requires_ascii_compatible_encoding
+    # Oracle (C ext): parsing a string whose encoding is not ASCII compatible
+    # (e.g. UTF-16) raises ArgumentError, not an encoding/regexp error.
+    u = '2001-02-03'.encode('UTF-16LE')
+    e = assert_raise(ArgumentError) { Date._parse(u) }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    # Even an empty non-ASCII-compatible string is rejected.
+    assert_raise(ArgumentError) { Date._parse(''.encode('UTF-16LE')) }
+    # An ASCII-compatible encoding such as UTF-8 is accepted.
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('2001-02-03'.encode('UTF-8')))
+  end
+
+  def test__strptime_requires_ascii_compatible_encoding
+    e = assert_raise(ArgumentError) { Date._strptime('2001'.encode('UTF-16LE'), '%Y') }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date._strptime('2001', '%Y'.encode('UTF-16LE')) }
+    assert_equal('format should have ASCII compatible encoding', e.message)
+  end
+
   def test__parse_out_of_range_offset_is_nil
     # Oracle (C ext): an offset with hour >= 24 or minute >= 60 is invalid; the
     # zone string is kept but :offset is nil, for both the compact and colon

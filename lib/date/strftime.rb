@@ -21,6 +21,9 @@ class Date
   # {Formats for Dates and Times}[rdoc-ref:language/strftime_formatting.rdoc].
   def strftime(format = nil || (return iso8601))
     fmt = format.to_str
+    unless fmt.encoding.ascii_compatible?
+      raise ArgumentError, "format should have ASCII compatible encoding"
+    end
     internal_civil
     internal_strftime(fmt).force_encoding(fmt.encoding)
   end
