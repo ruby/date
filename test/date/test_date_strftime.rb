@@ -541,6 +541,17 @@ class TestDateStrftime < Test::Unit::TestCase
     assert_equal('Sun, 04 Feb 2001 03:05:06 GMT', d2.httpdate)
   end
 
+  def test_httpdate_subclass
+    # Oracle (C ext): httpdate uses the date-only form for a plain Date and any
+    # non-DateTime subclass, and the UTC-converted form only for DateTime.
+    date_sub = Class.new(Date)
+    assert_equal('Sat, 03 Feb 2001 00:00:00 GMT',
+                 date_sub.new(2001, 2, 3).httpdate)
+    datetime_sub = Class.new(DateTime)
+    assert_equal('Fri, 02 Feb 2001 19:05:06 GMT',
+                 datetime_sub.new(2001, 2, 3, 4, 5, 6, '+09:00').httpdate)
+  end
+
   def test__different_format
     d = Date.new(2001,2,3)
 

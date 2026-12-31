@@ -1688,7 +1688,7 @@ class Date
     w = (@jd + 1) % 7
     y = @year
     y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
-    if instance_of?(Date)
+    unless is_a?(DateTime)
       "#{ABBR_DAYNAMES[w]}, #{PAD2[@day]} #{ABBR_MONTHNAMES[@month]} #{y_s} 00:00:00 GMT"
     else
       # HTTP dates are always in GMT, so convert the instant to UTC first.
