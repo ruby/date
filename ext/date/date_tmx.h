@@ -1,28 +1,30 @@
 #ifndef DATE_TMX_H
 #define DATE_TMX_H
 
+union DateData;
+
 struct tmx_funcs {
-    VALUE (*year)(void *dat);
-    int (*yday)(void *dat);
-    int (*mon)(void *dat);
-    int (*mday)(void *dat);
-    VALUE (*cwyear)(void *dat);
-    int (*cweek)(void *dat);
-    int (*cwday)(void *dat);
-    int (*wnum0)(void *dat);
-    int (*wnum1)(void *dat);
-    int (*wday)(void *dat);
-    int (*hour)(void *dat);
-    int (*min)(void *dat);
-    int (*sec)(void *dat);
-    VALUE (*sec_fraction)(void *dat);
-    VALUE (*secs)(void *dat);
-    VALUE (*msecs)(void *dat);
-    int (*offset)(void *dat);
-    char *(*zone)(void *dat);
+    VALUE (*year)(union DateData *dat);
+    int (*yday)(union DateData *dat);
+    int (*mon)(union DateData *dat);
+    int (*mday)(union DateData *dat);
+    VALUE (*cwyear)(union DateData *dat);
+    int (*cweek)(union DateData *dat);
+    int (*cwday)(union DateData *dat);
+    int (*wnum0)(union DateData *dat);
+    int (*wnum1)(union DateData *dat);
+    int (*wday)(union DateData *dat);
+    int (*hour)(union DateData *dat);
+    int (*min)(union DateData *dat);
+    int (*sec)(union DateData *dat);
+    VALUE (*sec_fraction)(union DateData *dat);
+    VALUE (*secs)(union DateData *dat);
+    VALUE (*msecs)(union DateData *dat);
+    int (*offset)(union DateData *dat);
+    char *(*zone)(union DateData *dat);
 };
 struct tmx {
-    void *dat;
+    union DateData *dat;
     const struct tmx_funcs *funcs;
 };
 
