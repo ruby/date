@@ -762,7 +762,9 @@ class Date
         # year-mon-mday or truncated
         unless m[1] == '-'
           y = m[1].to_i
-          h[:year] = (m[1].length <= 2 && !m[1].start_with?('+') && !m[1].start_with?('-')) ? comp_year69(y) : y
+          # A year field shorter than 4 characters (sign included) is completed
+          # with comp_year69 on the signed value, matching the C extension.
+          h[:year] = m[1].length < 4 ? comp_year69(y) : y
         end
         h[:mon]  = m[2].to_i if m[2]
         h[:mday] = m[3].to_i if m[3]
@@ -770,14 +772,14 @@ class Date
         # year-yday
         if m[4]
           y = m[4].to_i
-          h[:year] = (m[4].length <= 2 && !m[4].start_with?('+') && !m[4].start_with?('-')) ? comp_year69(y) : y
+          h[:year] = m[4].length < 4 ? comp_year69(y) : y
         end
         h[:yday] = m[5].to_i
       elsif m[6] || m[7]
         # cwyear-wNN-D
         if m[6]
           y = m[6].to_i
-          h[:cwyear] = m[6].length <= 2 ? comp_year69(y) : y
+          h[:cwyear] = m[6].length < 4 ? comp_year69(y) : y
         end
         h[:cweek] = m[7].to_i
         h[:cwday] = m[8].to_i if m[8]
@@ -797,8 +799,8 @@ class Date
         unless m[1] == '--'
           y_s = m[1]
           y = y_s.to_i
-          ylen = y_s.sub(/\A[-+]/, '').length
-          h[:year] = (ylen <= 2 && !y_s.start_with?('+') && !y_s.start_with?('-')) ? comp_year69(y) : y
+          # Shorter than 4 characters (sign included) -> complete, like the C ext.
+          h[:year] = y_s.length < 4 ? comp_year69(y) : y
         end
         h[:mon]  = m[2].to_i unless m[2] == '-'
         h[:mday] = m[3].to_i
@@ -806,8 +808,7 @@ class Date
         # yyyyddd
         y_s = m[4]
         y = y_s.to_i
-        ylen = y_s.sub(/\A[-+]/, '').length
-        h[:year] = (ylen <= 2 && !y_s.start_with?('+') && !y_s.start_with?('-')) ? comp_year69(y) : y
+        h[:year] = y_s.length < 4 ? comp_year69(y) : y
         h[:yday] = m[5].to_i
       elsif m[6]
         # -ddd
@@ -815,7 +816,7 @@ class Date
       elsif m[7]
         # yyyywwwd
         y = m[7].to_i
-        h[:cwyear] = m[7].length <= 2 ? comp_year69(y) : y
+        h[:cwyear] = m[7].length < 4 ? comp_year69(y) : y
         h[:cweek]  = m[8].to_i
         h[:cwday]  = m[9].to_i
       elsif m[10]
@@ -1165,9 +1166,11 @@ class Date
             h[:hour] = s2[1, 2].to_i
             h[:mday] = s2[0, 1].to_i
           else
+            # Year-plus-ordinal (YYYYDDD): the C extension leaves _comp enabled
+            # here (unlike the full-date case 8), so a two-digit year still
+            # completes.
             h[:year] = (sign.to_s + s2[0, 4]).to_i
             h[:yday] = s2[4, 3].to_i
-            h[:_comp] = false
           end
         end
 

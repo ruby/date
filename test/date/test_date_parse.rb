@@ -155,6 +155,37 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal(['+24', 86400],     def_off['+24'])
   end
 
+  def test__parse_compact_yday_completes_year
+    # Oracle (C ext): the compact year-plus-ordinal forms keep the two-digit
+    # year completion, including the 7-digit (YYYYDDD) case.
+    assert_equal({year: 2000, yday: 314}, Date._parse('0000314'))
+    assert_equal({year: 2010, yday: 314}, Date._parse('0010314'))
+    assert_equal({year: 2000, yday: 314}, Date._parse('00314'))
+    assert_equal(2000, Date.parse('0000314').year)
+    assert_equal(2000, DateTime.parse('0000314').year)
+  end
+
+  def test__iso8601_short_year_completion
+    # Oracle (C ext): a year field shorter than 4 characters (sign included) is
+    # completed with comp_year69 applied to the signed value, with no range
+    # guard; 4+ characters are taken literally.
+    yr = ->(s) { Date._iso8601(s)[:year] }
+    assert_equal(2000, yr['-00-03-14'])   # "-00" -> comp_year69(0)   = 2000
+    assert_equal(1931, yr['-69-03-14'])   # "-69" -> comp_year69(-69) = 1931
+    assert_equal(1901, yr['-99-03-14'])   # "-99" -> comp_year69(-99) = 1901
+    assert_equal(1999, yr['+99-03-14'])   # "+99" -> comp_year69(99)  = 1999
+    assert_equal(1999, yr['99-03-14'])    # "99"  -> 1999
+    assert_equal(2012, yr['12-03-14'])    # "12"  -> 2012
+    assert_equal(2899, yr['999-03-14'])   # "999" -> comp_year69(999) = 2899
+    assert_equal(2001, yr['2001-03-14'])  # 4 chars -> literal
+    assert_equal(-44,  yr['-0044-03-14']) # 5 chars -> literal
+    assert_equal(12,   yr['+012-03-14'])  # 4 chars -> literal
+    # The ordinal (YYYYDDD) branch uses the same rule.
+    assert_equal(1988, Date._iso8601('-12-034')[:year])
+    # jisx0301 without an era delegates to iso8601, so it completes too.
+    assert_equal(2000, Date._jisx0301('-00-03-14')[:year])
+  end
+
   def test__rfc2822_folding_whitespace
     # Obsolete folding whitespace (CR/LF) is collapsed before parsing.
     h = Date._rfc2822("Sat,\r\n 3 Feb 2001 00:00:00 +0000")
