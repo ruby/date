@@ -761,7 +761,9 @@ class DateTime < Date
     def now(start = Date::ITALY)
       start = validate_start(start) unless start.equal?(Date::ITALY)
       t = Time.now
-      jd = civil_to_jd(t.year, t.mon, t.mday, start)
+      # Time is proleptic Gregorian, so convert the civil date as Gregorian to
+      # get the absolute Julian Day; +start+ only affects how it is displayed.
+      jd = gregorian_to_jd(t.year, t.mon, t.mday)
       sec_f = Rational(t.subsec)
       _new_dt_from_jd_time(jd, t.hour, t.min, t.sec, sec_f, t.utc_offset, start)
     end

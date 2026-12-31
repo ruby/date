@@ -626,6 +626,15 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(Date.today, Date.today(Date::JULIAN))
   end
 
+  def test_now_start_does_not_shift_jd
+    # Oracle (C ext): like Date.today, the start only affects display, not the
+    # instant, so DateTime.now's Julian Day is the same for any start.
+    jd = Date.today.jd
+    assert_equal(jd, DateTime.now(Date::JULIAN).jd)
+    assert_equal(jd, DateTime.now(Date::GREGORIAN).jd)
+    assert_equal(jd, DateTime.now(Date::ENGLAND).jd)
+  end
+
   def test_now
     assert_equal(false, Date.respond_to?(:now))
 
