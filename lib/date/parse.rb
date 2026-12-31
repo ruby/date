@@ -728,9 +728,9 @@ class Date
         if (m = /\A([+-])(\d{2})(:?)(\d{2})\z/.match(zone_str))
           hh = m[2].to_i
           mm = m[4].to_i
-          # The colon form (+HH:MM) is range-checked: an hour >= 24 or minute
-          # >= 60 is an invalid offset (nil). The compact form (+HHMM) is not.
-          return nil if !m[3].empty? && (hh >= 24 || mm >= 60)
+          # An offset with hour >= 24 or minute >= 60 is invalid (nil), for both
+          # the compact (+HHMM) and colon (+HH:MM) forms.
+          return nil if hh >= 24 || mm >= 60
           sign = m[1] == '-' ? -1 : 1
           return sign * (hh * 3600 + mm * 60)
         end

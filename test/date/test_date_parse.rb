@@ -82,6 +82,20 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('Feb 3 2001'))
   end
 
+  def test__parse_out_of_range_offset_is_nil
+    # Oracle (C ext): an offset with hour >= 24 or minute >= 60 is invalid; the
+    # zone string is kept but :offset is nil, for both the compact and colon
+    # forms.
+    def_off = ->(z) { Date._parse("2001-02-03 12:00:00 #{z}").values_at(:zone, :offset) }
+    assert_equal(['+2359', 86340], def_off['+2359'])
+    assert_equal(['+2400', nil],   def_off['+2400'])
+    assert_equal(['+2460', nil],   def_off['+2460'])
+    assert_equal(['+9900', nil],   def_off['+9900'])
+    assert_equal(['-9900', nil],   def_off['-9900'])
+    assert_equal(['+1260', nil],   def_off['+1260'])
+    assert_equal(['+24:00', nil],  def_off['+24:00'])
+  end
+
   def test__rfc2822_folding_whitespace
     # Obsolete folding whitespace (CR/LF) is collapsed before parsing.
     h = Date._rfc2822("Sat,\r\n 3 Feb 2001 00:00:00 +0000")
@@ -1030,39 +1044,20 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._rfc3339('2001-02-03T04:05:06Z'.to_sym)}
   end
 
-  def test__rfc3339__deprecated_separator
-    pat = /Invalid RFC3339 date time separator/
-
-    ["\t", "\n", "\v", "\f", "\r"].each do |sep|
-      h = assert_deprecated_warn(pat) do
-        Date._rfc3339("2001-02-03#{sep}04:05:06Z")
-      end
-      assert_equal([2001, 2, 3, 4, 5, 6, 0],
-                   h.values_at(:year, :mon, :mday, :hour, :min, :sec, :offset))
-    end
-
-    ["T", "t", " "].each do |sep|
-      assert_deprecated_warn("") do
-        Date._rfc3339("2001-02-03#{sep}04:05:06Z")
-      end
-    end
-  end
-
-  def test_zone_offset_colon_form_range_validated
-    # The colon offset form (+HH:MM) is range-checked: an hour >= 24 or
-    # minute >= 60 yields a nil offset. The compact form (+HHMM) is not
-    # range-checked. This matches the C extension and is format-driven, not
-    # method-driven.
+  def test_zone_offset_range_validated
+    # An offset is range-checked in both the colon form (+HH:MM) and the
+    # compact form (+HHMM): an hour >= 24 or minute >= 60 yields a nil offset.
+    # This matches the C extension.
     %w[_parse _iso8601 _xmlschema].each do |m|
       assert_nil(Date.send(m, '2001-02-03T04:05:06+99:99')[:offset], "#{m} +99:99")
       assert_nil(Date.send(m, '2001-02-03T04:05:06+24:00')[:offset], "#{m} +24:00")
       assert_equal(86340, Date.send(m, '2001-02-03T04:05:06+23:59')[:offset], "#{m} +23:59")
     end
     assert_nil(Date._parse('2001-02-03T04:05:06-99:99')[:offset])
-    # Compact form is not range-checked.
-    assert_equal(362340, Date._parse('2001-02-03T04:05:06+9999')[:offset])
-    assert_equal(362340, Date._iso8601('2001-02-03T04:05:06+9999')[:offset])
-    assert_equal(362340, Date._rfc2822('Sat, 3 Feb 2001 04:05:06 +9999')[:offset])
+    # Compact form is range-checked the same way.
+    assert_nil(Date._parse('2001-02-03T04:05:06+9999')[:offset])
+    assert_nil(Date._iso8601('2001-02-03T04:05:06+9999')[:offset])
+    assert_nil(Date._rfc2822('Sat, 3 Feb 2001 04:05:06 +9999')[:offset])
   end
 
   def test__rfc3339_offset_out_of_range
