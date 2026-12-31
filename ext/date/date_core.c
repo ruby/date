@@ -7272,7 +7272,7 @@ d_lite_hash(VALUE self)
         h[5] = (st_index_t)sf;
     } else {
         h[4] = 1;
-        h[5] = (st_index_t)FIX2LONG(rb_hash(sf));
+        h[5] = (st_index_t)NUM2ST(rb_hash(sf));
     }
 
     v = rb_memhash(h, sizeof(h));
