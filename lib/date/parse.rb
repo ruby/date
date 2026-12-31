@@ -227,17 +227,9 @@ class Date
         h[:year]  = m[1].to_i
         h[:mon]   = m[2].to_i if m[2]
         h[:mday]  = m[3].to_i if m[3]
-        h[:hour]  = m[4].to_i if m[4]
-        h[:min]   = m[5].to_i if m[5]
-        h[:sec]   = m[6].to_i if m[6]
-        h[:sec_fraction] = parse_sec_fraction(m[7]) if m[7]
-        parse_zone_and_offset(m[8], h) if m[8]
+        parse_time_fields(h, m, 4)
       elsif (m = XMLSCHEMA_TIME_RE.match(string))
-        h[:hour]  = m[1].to_i
-        h[:min]   = m[2].to_i
-        h[:sec]   = m[3].to_i
-        h[:sec_fraction] = parse_sec_fraction(m[4]) if m[4]
-        parse_zone_and_offset(m[5], h) if m[5]
+        parse_time_fields(h, m, 1)
       elsif (m = XMLSCHEMA_TRUNC_RE.match(string))
         if m[3]
           h[:mday] = m[3].to_i
@@ -289,17 +281,9 @@ class Date
       elsif (m = ISO8601_BAS_DATETIME_RE.match(string))
         iso8601_bas_datetime(m, h)
       elsif (m = ISO8601_EXT_TIME_RE.match(string))
-        h[:hour] = m[1].to_i
-        h[:min]  = m[2].to_i
-        h[:sec]  = m[3].to_i if m[3]
-        h[:sec_fraction] = parse_sec_fraction(m[4]) if m[4]
-        parse_zone_and_offset(m[5], h) if m[5]
+        parse_time_fields(h, m, 1)
       elsif (m = ISO8601_BAS_TIME_RE.match(string))
-        h[:hour] = m[1].to_i
-        h[:min]  = m[2].to_i
-        h[:sec]  = m[3].to_i if m[3]
-        h[:sec_fraction] = parse_sec_fraction(m[4]) if m[4]
-        parse_zone_and_offset(m[5], h) if m[5]
+        parse_time_fields(h, m, 1)
       end
       h
     end
@@ -720,6 +704,17 @@ class Date
       hash[:offset] = fast_zone_offset(zone_str)
     end
 
+    # Assign the hour/min/sec/sec_fraction/zone fields that many parsers share,
+    # reading them from consecutive capture groups m[x]..m[x+4] and setting each
+    # only when its group matched.
+    def parse_time_fields(h, m, x)
+      h[:hour] = m[x].to_i if m[x]
+      h[:min]  = m[x + 1].to_i if m[x + 1]
+      h[:sec]  = m[x + 2].to_i if m[x + 2]
+      h[:sec_fraction] = parse_sec_fraction(m[x + 3]) if m[x + 3]
+      parse_zone_and_offset(m[x + 4], h) if m[x + 4]
+    end
+
     def parse_sec_fraction(frac_str)
       Rational(frac_str.to_i, 10 ** frac_str.length)
     end
@@ -793,11 +788,7 @@ class Date
       end
       # time part
       if m[10]
-        h[:hour] = m[10].to_i
-        h[:min]  = m[11].to_i if m[11]
-        h[:sec]  = m[12].to_i if m[12]
-        h[:sec_fraction] = parse_sec_fraction(m[13]) if m[13]
-        parse_zone_and_offset(m[14], h) if m[14]
+        parse_time_fields(h, m, 10)
       end
     end
 
@@ -838,11 +829,7 @@ class Date
       end
       # time part
       if m[13]
-        h[:hour] = m[13].to_i
-        h[:min]  = m[14].to_i if m[14]
-        h[:sec]  = m[15].to_i if m[15]
-        h[:sec_fraction] = parse_sec_fraction(m[16]) if m[16]
-        parse_zone_and_offset(m[17], h) if m[17]
+        parse_time_fields(h, m, 13)
       end
     end
 
