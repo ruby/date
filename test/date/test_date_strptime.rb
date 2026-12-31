@@ -240,6 +240,12 @@ class TestDateStrptime < Test::Unit::TestCase
     end
   end
 
+  def test__strptime__underscore
+    assert_equal({:seconds=>12, :leftover=>'_3'}, Date._strptime('12_3', '%s'))
+    assert_equal({:seconds=>123456789012345678901, :leftover=>'_2'},
+		 Date._strptime('123456789012345678901_2', '%s'))
+  end
+
   def test__strptime__fail
     assert_not_nil(Date._strptime('2001.', '%Y.'))
     assert_not_nil(Date._strptime("2001.\s", '%Y.'))

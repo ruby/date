@@ -84,10 +84,6 @@ read_digits(const char *s, size_t slen, VALUE *n, size_t width)
     if (!width)
         return 0;
 
-#ifdef HAVE_RB_INT_PARSE_CSTR
-    char *e;
-    *n = rb_int_parse_cstr(s, width, &e, &l, 10, 0);
-#else
     l = 0;
     while (l < slen && ISDIGIT(s[l])) {
         if (++l == width) break;
@@ -118,7 +114,6 @@ read_digits(const char *s, size_t slen, VALUE *n, size_t width)
 	*n = rb_cstr_to_inum(s2, 10, 0);
 	ALLOCV_END(vbuf);
     }
-#endif
 
     return l;
 }
