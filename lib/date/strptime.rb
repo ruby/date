@@ -23,9 +23,6 @@ class Date
       if format == '%F' || format == '%Y-%m-%d'
         return internal_strptime_ymd(string)
       end
-      if format == '%a %b %d %Y'
-        return internal_strptime_abdy(string)
-      end
       hash = {}
       si = catch(:sp_fail) { sp_run(string, 0, format, hash) }
       return nil unless si
@@ -66,15 +63,12 @@ class Date
     def strptime(string = '-4712-01-01', format = '%F', start = ITALY)
       str = to_string_value(string)
       start = validate_start(start) unless start.equal?(ITALY)
-      # Fast paths for the two most common formats. They match only when the
-      # whole string is exactly that shape; anything else (e.g. trailing text
-      # that strptime treats as ignorable leftover) falls through to the general
+      # Fast path for the most common format. It matches only when the whole
+      # string is exactly that shape; anything else (e.g. trailing text that
+      # strptime treats as ignorable leftover) falls through to the general
       # pipeline below rather than being rejected.
       if format == '%F' || format == '%Y-%m-%d'
         result = internal_strptime_ymd_to_date(str, start)
-        return result if result
-      elsif format == '%a %b %d %Y'
-        result = internal_strptime_abdy_to_date(str, start)
         return result if result
       end
       hash = _strptime(string, format)
@@ -444,76 +438,6 @@ class Date
       mon  = m[2].to_i
       mday = m[3].to_i
       return nil if mon < 1 || mon > 12 || mday < 1 || mday > 31
-
-      jd = internal_valid_civil?(year, mon, mday, sg)
-      return nil unless jd
-      new_from_jd(jd, sg)
-    end
-
-    # Fast path for "%a %b %d %Y" format.
-    # Uses single regex match to avoid StringScanner allocation.
-    STRPTIME_ABDY_PAT = /\A([A-Za-z]{3})([A-Za-z]*) +([A-Za-z]{3})([A-Za-z]*) +(\d{1,2}) +([+-]?\d+)/
-    private_constant :STRPTIME_ABDY_PAT
-
-    def internal_strptime_abdy(str)
-      m = STRPTIME_ABDY_PAT.match(str)
-      return nil unless m
-
-      # Validate weekday via abbreviation lookup
-      entry = ABBR_DAY_INFO[m[1].downcase]
-      return nil unless entry
-      wday = entry[0]
-      day_rest = m[2]
-      unless day_rest.empty?
-        return nil unless day_rest.length == entry[1] - 3 && day_rest.downcase == DAY_LOWER_STRS[wday][3..]
-      end
-
-      # Validate month via abbreviation lookup
-      entry = ABBR_MONTH_INFO[m[3].downcase]
-      return nil unless entry
-      mon = entry[0]
-      mon_rest = m[4]
-      unless mon_rest.empty?
-        return nil unless mon_rest.length == entry[1] - 3 && mon_rest.downcase == MONTH_LOWER_STRS[mon][3..]
-      end
-
-      mday = m[5].to_i
-      return nil if mday < 1 || mday > 31
-      year = m[6].to_i
-
-      hash = { year: year, mon: mon, mday: mday, wday: wday }
-      post = m.post_match
-      hash[:leftover] = post unless post.empty?
-      hash
-    end
-
-    # Parse "%a %b %d %Y" and directly create Date object.
-    # Uses single regex match to avoid StringScanner allocation.
-    def internal_strptime_abdy_to_date(str, sg)
-      m = STRPTIME_ABDY_PAT.match(str)
-      return nil unless m
-      return nil unless m.post_match.empty?
-
-      # Validate weekday via abbreviation lookup
-      entry = ABBR_DAY_INFO[m[1].downcase]
-      return nil unless entry
-      day_rest = m[2]
-      unless day_rest.empty?
-        return nil unless day_rest.length == entry[1] - 3 && day_rest.downcase == DAY_LOWER_STRS[entry[0]][3..]
-      end
-
-      # Validate month via abbreviation lookup
-      entry = ABBR_MONTH_INFO[m[3].downcase]
-      return nil unless entry
-      mon = entry[0]
-      mon_rest = m[4]
-      unless mon_rest.empty?
-        return nil unless mon_rest.length == entry[1] - 3 && mon_rest.downcase == MONTH_LOWER_STRS[mon][3..]
-      end
-
-      mday = m[5].to_i
-      return nil if mday < 1 || mday > 31
-      year = m[6].to_i
 
       jd = internal_valid_civil?(year, mon, mday, sg)
       return nil unless jd
