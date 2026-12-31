@@ -24,7 +24,7 @@ class Time
   # Returns a DateTime object which denotes self.
   def to_datetime
     jd = Date.__send__(:gregorian_to_jd, year, mon, mday)
-    dt = DateTime.allocate
+    dt = DateTime.__send__(:_basic_allocate)
     dt.__send__(:_init_datetime, jd, hour, min, sec, subsec, utc_offset, Date::ITALY)
     dt
   end unless method_defined?(:to_datetime)

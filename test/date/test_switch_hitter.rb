@@ -363,6 +363,23 @@ class TestSH < Test::Unit::TestCase
     assert_equal(0, d.jd)
     assert_equal(2299161.0, d.start)
     assert_equal('-4712-01-01', d.to_s)
+    # Arithmetic and field accessors work on it too.
+    assert_equal('-4712-01-02', (Date.allocate + 1).to_s)
+    assert_equal('-4713-12-31', (Date.allocate - 1).to_s)
+    assert_equal('-4712-02-01', (Date.allocate >> 1).to_s)
+    assert_equal('-4712-01-02', Date.allocate.next.to_s)
+    assert_equal(1, Date.allocate.wday)
+    assert_equal(-1, (Date.allocate <=> Date.new(2001)))
+  end
+
+  def test_datetime_allocate_behaves_as_epoch
+    # Oracle (C ext): DateTime.allocate acts as -4712-01-01T00:00:00+00:00.
+    dt = DateTime.allocate
+    assert_equal(0, dt.jd)
+    assert_equal(0, dt.sec)
+    assert_equal(Rational(0, 1), dt.offset)
+    assert_equal('-4712-01-01T00:00:00+00:00', dt.to_s)
+    assert_equal('-4712-01-02T00:00:00+00:00', (DateTime.allocate + 1).to_s)
   end
 
   # A named subclass (Marshal cannot dump an anonymous class) that overrides
