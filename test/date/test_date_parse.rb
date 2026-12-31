@@ -82,6 +82,24 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('Feb 3 2001'))
   end
 
+  def test__parse_compact_time_requires_even_digits
+    # Oracle (C ext, parse_ddd): after the date, a compact time run is only
+    # read when it has 2, 4 or 6 digits (HH, HHMM, HHMMSS). An odd-length run
+    # of 3 or 5 digits sets no time fields at all (it is not truncated).
+    assert_equal({year: 2001, mon: 2, mday: 3},
+                 Date._parse('20010203T123'))
+    assert_equal({year: 2001, mon: 2, mday: 3},
+                 Date._parse('20010203T12345'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12},
+                 Date._parse('20010203T12'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12, min: 34},
+                 Date._parse('20010203T1234'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12, min: 34, sec: 56},
+                 Date._parse('20010203T123456'))
+    assert_equal('2001-02-03T00:00:00+00:00',
+                 DateTime.parse('20010203T123').to_s)
+  end
+
   def test__parse_out_of_range_offset_is_nil
     # Oracle (C ext): an offset with hour >= 24 or minute >= 60 is invalid; the
     # zone string is kept but :offset is nil, for both the compact and colon

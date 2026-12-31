@@ -1185,10 +1185,14 @@ class Date
               h[:hour] = s3[0, 2].to_i
             end
           else
-            # read from start
-            h[:hour] = s3[0, 2].to_i if l3 >= 2
-            h[:min]  = s3[2, 2].to_i if l3 >= 4
-            h[:sec]  = s3[4, 2].to_i if l3 >= 6
+            # read from start; only exact 2/4/6-digit runs set time fields
+            # (C parse_ddd_cb has no case for an odd length of 3 or 5)
+            case l3
+            when 2, 4, 6
+              h[:hour] = s3[0, 2].to_i
+              h[:min]  = s3[2, 2].to_i if l3 >= 4
+              h[:sec]  = s3[4, 2].to_i if l3 >= 6
+            end
           end
         end
 
