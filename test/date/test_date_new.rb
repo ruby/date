@@ -235,6 +235,25 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal('2001-02-03T23:59:59+00:00', DateTime.jd(2451944, 23.9999999999).to_s)
   end
 
+  def test_civil_fractional_hour_past_24_carries_to_next_day
+    # Oracle (C ext): an hour in [24, 25) whose minute/second come from the
+    # fraction (not given explicitly) carries one day; >= 25 is invalid.
+    assert_equal('2001-02-04T00:30:00+00:00', DateTime.new(2001,2,3,24.5).to_s)
+    assert_equal('2001-02-04T00:11:24+00:00', DateTime.new(2001,2,3,24.19).to_s)
+    assert_equal('2001-02-04T00:59:59+00:00', DateTime.new(2001,2,3,24.9999999999).to_s)
+    assert_equal('2001-02-04T00:00:00+00:00', DateTime.new(2001,2,3,24.0).to_s)
+    assert_equal('2001-02-04T00:30:00+00:00', DateTime.new(2001,2,3,Rational(49,2)).to_s)
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,25.0) }
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,48.5) }
+    # An explicitly given minute/second keeps the strict 24:00:00 rule.
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,24,30) }
+    assert_equal('2001-02-04T00:00:00+00:00', DateTime.new(2001,2,3,24,0,0).to_s)
+    # The same carry applies to jd/ordinal/commercial.
+    assert_equal('2001-02-04T00:30:00+00:00', DateTime.jd(2451944, 24.5).to_s)
+    assert_equal('2001-02-04T00:30:00+00:00', DateTime.ordinal(2001, 34, 24.5).to_s)
+    assert_equal('2001-02-04T00:30:00+00:00', DateTime.commercial(2001, 5, 6, 24.5).to_s)
+  end
+
   def test_civil__neg
     d = Date.civil(-1,-1,-1)
     assert_equal([-1, 12, 31], [d.year, d.mon, d.mday])

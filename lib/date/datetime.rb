@@ -58,7 +58,8 @@ class DateTime < Date
     raise Date::Error, "invalid date" unless jd
 
     jd, hour_v, minute_v, sec_i, sec_f =
-      self.class.__send__(:_fold_time_fields, jd, day_frac, hour, minute, second, any_float)
+      self.class.__send__(:_fold_time_fields, jd, day_frac, hour, minute, second,
+                          any_float, minute_given || second_given)
     _init_datetime(jd, hour_v, minute_v, sec_i, sec_f, of_sec, start)
   end
 
@@ -677,7 +678,8 @@ class DateTime < Date
       _check_time_fractions(jd_r - jd_i, hour, minute, second,
                             hour_given, minute_given, second_given)
       any_float = jd.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
-      _build_dt_folded(jd_i, jd_r - jd_i, hour, minute, second, of_sec, start, any_float)
+      _build_dt_folded(jd_i, jd_r - jd_i, hour, minute, second, of_sec, start, any_float,
+                       minute_given || second_given)
     end
 
     # call-seq:
@@ -709,7 +711,8 @@ class DateTime < Date
       jd_v = internal_valid_ordinal?(Integer(year), yday_i, start)
       raise Date::Error, "invalid date" unless jd_v
       any_float = yday.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
-      _build_dt_folded(jd_v, yday_r - yday_i, hour, minute, second, of_sec, start, any_float)
+      _build_dt_folded(jd_v, yday_r - yday_i, hour, minute, second, of_sec, start, any_float,
+                       minute_given || second_given)
     end
 
     # call-seq:
@@ -742,7 +745,8 @@ class DateTime < Date
       jd_v = internal_valid_commercial?(Integer(cwyear), Integer(cweek), cwday_i, start)
       raise Date::Error, "invalid date" unless jd_v
       any_float = cwday.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
-      _build_dt_folded(jd_v, cwday_r - cwday_i, hour, minute, second, of_sec, start, any_float)
+      _build_dt_folded(jd_v, cwday_r - cwday_i, hour, minute, second, of_sec, start, any_float,
+                       minute_given || second_given)
     end
 
     # call-seq:
@@ -807,8 +811,8 @@ class DateTime < Date
 
     # Fold the fractional date part and the hour/minute/second into normalized
     # time fields (a fraction cascades into the next smaller unit) and build.
-    def _build_dt_folded(jd_i, date_frac, hour, minute, second, of_sec, start, any_float)
-      jd, h, m, s, sf = _fold_time_fields(jd_i, date_frac, hour, minute, second, any_float)
+    def _build_dt_folded(jd_i, date_frac, hour, minute, second, of_sec, start, any_float, hms_given)
+      jd, h, m, s, sf = _fold_time_fields(jd_i, date_frac, hour, minute, second, any_float, hms_given)
       obj = allocate
       obj.__send__(:_init_datetime, jd, h, m, s, sf, of_sec, start)
       obj
@@ -820,7 +824,7 @@ class DateTime < Date
     # rounded to the nearest nanosecond (matching the C extension; a Rational
     # stays exact), and a sub-second that rounds up to a whole second carries
     # back up into the minute and hour rather than becoming an invalid field.
-    def _fold_time_fields(jd, date_frac, hour, minute, second, any_float)
+    def _fold_time_fields(jd, date_frac, hour, minute, second, any_float, hms_given)
       hour_r   = hour.to_r + date_frac * 24
       h_i      = hour_r.floor
       minute_r = minute.to_r + (hour_r - h_i) * 60
@@ -846,6 +850,13 @@ class DateTime < Date
             end
           end
         end
+      end
+      # An hour that reaches 24 whose minute/second come from the fraction
+      # (not given explicitly) carries one day, matching the C extension; an
+      # explicit 24:MM:SS keeps the strict rule enforced by _normalize_hms.
+      if h_i == 24 && !hms_given
+        jd += 1
+        h_i = 0
       end
       jd, h_i, m_i, sec_i = _normalize_hms(jd, h_i, m_i, sec_i)
       [jd, h_i, m_i, sec_i, sec_f]
