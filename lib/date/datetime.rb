@@ -430,6 +430,9 @@ class DateTime < Date
   #      puts "Working time, first week of the month"
   #    end
   def deconstruct_keys(keys)
+    unless keys.nil? || keys.is_a?(Array)
+      raise TypeError, "wrong argument type #{keys.class} (expected Array or nil)"
+    end
     if keys
       if keys.size == 1
         case keys[0]

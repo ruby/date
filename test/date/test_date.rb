@@ -289,4 +289,21 @@ class TestDate < Test::Unit::TestCase
     dtz = DateTime.parse('3rd Feb 2001 04:05:06+03:30')
     assert_equal({zone: '+03:30'}, dtz.deconstruct_keys([:zone]))
   end
+
+  def test_deconstruct_keys_non_array
+    d = Date.new(1999, 5, 23)
+    dt = DateTime.new(1999, 5, 23, 4, 20, 6)
+
+    e = assert_raise(TypeError) { d.deconstruct_keys(1) }
+    assert_equal('wrong argument type Integer (expected Array or nil)', e.message)
+    e = assert_raise(TypeError) { d.deconstruct_keys('year') }
+    assert_equal('wrong argument type String (expected Array or nil)', e.message)
+    e = assert_raise(TypeError) { d.deconstruct_keys(:year) }
+    assert_equal('wrong argument type Symbol (expected Array or nil)', e.message)
+
+    e = assert_raise(TypeError) { dt.deconstruct_keys(1) }
+    assert_equal('wrong argument type Integer (expected Array or nil)', e.message)
+    e = assert_raise(TypeError) { dt.deconstruct_keys('year') }
+    assert_equal('wrong argument type String (expected Array or nil)', e.message)
+  end
 end
