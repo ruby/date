@@ -20,7 +20,7 @@ class Date
   # For other formats, see
   # {Formats for Dates and Times}[rdoc-ref:language/strftime_formatting.rdoc].
   def strftime(format = nil || (return iso8601))
-    fmt = format.to_str
+    fmt = Date.__send__(:to_string_value, format)
     unless fmt.encoding.ascii_compatible?
       raise ArgumentError, "format should have ASCII compatible encoding"
     end

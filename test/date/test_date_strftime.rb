@@ -311,6 +311,20 @@ class TestDateStrftime < Test::Unit::TestCase
     assert_equal("x%あy", d.strftime("x%あy"))
   end
 
+  def test_strftime_non_string_format_raises_type_error
+    # Oracle (C ext): a non-String format raises TypeError with the "no
+    # implicit conversion" message (not NoMethodError on #to_str).
+    d = Date.new(2001, 2, 3)
+    assert_equal('no implicit conversion of nil into String',
+                 assert_raise(TypeError) { d.strftime(nil) }.message)
+    assert_equal('no implicit conversion of Integer into String',
+                 assert_raise(TypeError) { d.strftime(123) }.message)
+    assert_equal('no implicit conversion of true into String',
+                 assert_raise(TypeError) { d.strftime(true) }.message)
+    # No argument still returns the ISO 8601 form.
+    assert_equal('2001-02-03', d.strftime)
+  end
+
   def test_strftime_requires_ascii_compatible_format
     # Oracle (C ext): a format whose encoding is not ASCII compatible (e.g.
     # UTF-16) raises ArgumentError, not an encoding/regexp error.
