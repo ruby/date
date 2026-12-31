@@ -210,6 +210,31 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(Rational(2, 3), DateTime.new(2001,2,3,4,5,Rational(20,3)).sec_fraction)
   end
 
+  def test_civil_float_rounding_carries_into_minute
+    # Oracle (C ext): when the nanosecond-rounded sub-second reaches a whole
+    # second it must carry into the minute (and hour), not raise.
+    assert_equal('2001-02-03T01:42:00+00:00', DateTime.new(2001,2,3,1.7).to_s)
+    assert_equal('2001-02-03T04:06:00+00:00', DateTime.new(2001,2,3,4,5,59.9999999999).to_s)
+    # No spurious carry when the rounded fraction stays below a second.
+    assert_equal('2001-02-03T04:59:59+00:00', DateTime.new(2001,2,3,4,59.9999999999).to_s)
+    assert_equal('2001-02-03T23:59:59+00:00', DateTime.new(2001,2,3,23.9999999999).to_s)
+    assert_equal('2001-02-03T23:59:59+00:00', DateTime.new(2001,2,3.9999999999).to_s)
+    # A fractional-hour Float must never raise across the whole day.
+    (0..239).each do |i|
+      assert_nothing_raised("hour=#{i * 0.1}") { DateTime.new(2001,2,3, i * 0.1) }
+    end
+  end
+
+  def test_jd_ordinal_commercial_float_rounds_to_nanosecond
+    # Oracle (C ext): the fractional-time Float is taken to nanosecond
+    # precision in these constructors too, not truncated.
+    assert_equal('2001-02-03T04:18:00+00:00', DateTime.jd(2451944, 4.3).to_s)
+    assert_equal('2001-02-03T04:18:00+00:00', DateTime.ordinal(2001, 34, 4.3).to_s)
+    assert_equal('2001-02-03T04:18:00+00:00', DateTime.commercial(2001, 5, 6, 4.3).to_s)
+    # No spurious carry when the rounded fraction stays below a second.
+    assert_equal('2001-02-03T23:59:59+00:00', DateTime.jd(2451944, 23.9999999999).to_s)
+  end
+
   def test_civil__neg
     d = Date.civil(-1,-1,-1)
     assert_equal([-1, 12, 31], [d.year, d.mon, d.mday])

@@ -57,28 +57,9 @@ class DateTime < Date
     jd = self.class.__send__(:internal_valid_civil?, year, month, day, start)
     raise Date::Error, "invalid date" unless jd
 
-    # Propagate fractions to smaller units
-    hour_r    = hour_r0 + day_frac * 24
-    hour_i    = hour_r.floor
-    hour_frac = hour_r - hour_i
-
-    minute_r    = minute_r0 + hour_frac * 60
-    minute_i    = minute_r.floor
-    minute_frac = minute_r - minute_i
-
-    second_r  = second.to_r + minute_frac * 60
-    # Round the sub-second to the nearest nanosecond when a Float was given, so
-    # the fraction is an exact decimal rather than a binary approximation,
-    # matching the C extension. A Rational argument stays exact.
-    if any_float
-      whole_sec = second_r.floor
-      second_r  = whole_sec + Rational(((second_r - whole_sec) * 1_000_000_000).round, 1_000_000_000)
-    end
-    sec_i     = second_r.floor
-    sec_f     = second_r - sec_i
-    jd, hour, minute, sec_i = self.class.__send__(:_normalize_hms, jd, hour_i, minute_i, sec_i)
-
-    _init_datetime(jd, hour, minute, sec_i, sec_f, of_sec, start)
+    jd, hour_v, minute_v, sec_i, sec_f =
+      self.class.__send__(:_fold_time_fields, jd, day_frac, hour, minute, second, any_float)
+    _init_datetime(jd, hour_v, minute_v, sec_i, sec_f, of_sec, start)
   end
 
   # ---------------------------------------------------------------------------
@@ -695,7 +676,8 @@ class DateTime < Date
       jd_i = jd_r.floor
       _check_time_fractions(jd_r - jd_i, hour, minute, second,
                             hour_given, minute_given, second_given)
-      _build_dt_folded(jd_i, jd_r - jd_i, hour, minute, second, of_sec, start)
+      any_float = jd.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
+      _build_dt_folded(jd_i, jd_r - jd_i, hour, minute, second, of_sec, start, any_float)
     end
 
     # call-seq:
@@ -726,7 +708,8 @@ class DateTime < Date
                             hour_given, minute_given, second_given)
       jd_v = internal_valid_ordinal?(Integer(year), yday_i, start)
       raise Date::Error, "invalid date" unless jd_v
-      _build_dt_folded(jd_v, yday_r - yday_i, hour, minute, second, of_sec, start)
+      any_float = yday.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
+      _build_dt_folded(jd_v, yday_r - yday_i, hour, minute, second, of_sec, start, any_float)
     end
 
     # call-seq:
@@ -758,7 +741,8 @@ class DateTime < Date
                             hour_given, minute_given, second_given)
       jd_v = internal_valid_commercial?(Integer(cwyear), Integer(cweek), cwday_i, start)
       raise Date::Error, "invalid date" unless jd_v
-      _build_dt_folded(jd_v, cwday_r - cwday_i, hour, minute, second, of_sec, start)
+      any_float = cwday.is_a?(Float) || hour.is_a?(Float) || minute.is_a?(Float) || second.is_a?(Float)
+      _build_dt_folded(jd_v, cwday_r - cwday_i, hour, minute, second, of_sec, start, any_float)
     end
 
     # call-seq:
@@ -823,7 +807,20 @@ class DateTime < Date
 
     # Fold the fractional date part and the hour/minute/second into normalized
     # time fields (a fraction cascades into the next smaller unit) and build.
-    def _build_dt_folded(jd_i, date_frac, hour, minute, second, of_sec, start)
+    def _build_dt_folded(jd_i, date_frac, hour, minute, second, of_sec, start, any_float)
+      jd, h, m, s, sf = _fold_time_fields(jd_i, date_frac, hour, minute, second, any_float)
+      obj = allocate
+      obj.__send__(:_init_datetime, jd, h, m, s, sf, of_sec, start)
+      obj
+    end
+
+    # Fold a fractional date part and hour/minute/second into normalized time
+    # fields [jd, hour, minute, sec, sec_fraction]. A fraction cascades down
+    # into the next smaller unit. When a Float was given the sub-second is
+    # rounded to the nearest nanosecond (matching the C extension; a Rational
+    # stays exact), and a sub-second that rounds up to a whole second carries
+    # back up into the minute and hour rather than becoming an invalid field.
+    def _fold_time_fields(jd, date_frac, hour, minute, second, any_float)
       hour_r   = hour.to_r + date_frac * 24
       h_i      = hour_r.floor
       minute_r = minute.to_r + (hour_r - h_i) * 60
@@ -831,7 +828,27 @@ class DateTime < Date
       second_r = second.to_r + (minute_r - m_i) * 60
       sec_i    = second_r.floor
       sec_f    = second_r - sec_i
-      _new_dt_from_jd_time(jd_i, h_i, m_i, sec_i, sec_f, of_sec, start)
+      if any_float
+        # Round the sub-second to the nearest nanosecond (a Rational stays
+        # exact). When it rounds up to a whole second, carry into the second,
+        # minute and hour; an explicit out-of-range whole second (e.g. 60.0) is
+        # left for _normalize_hms to reject.
+        sec_f = Rational((sec_f * 1_000_000_000).round, 1_000_000_000)
+        if sec_f == 1
+          sec_f = 0
+          sec_i += 1
+          if sec_i == 60
+            sec_i = 0
+            m_i += 1
+            if m_i == 60
+              m_i = 0
+              h_i += 1
+            end
+          end
+        end
+      end
+      jd, h_i, m_i, sec_i = _normalize_hms(jd, h_i, m_i, sec_i)
+      [jd, h_i, m_i, sec_i, sec_f]
     end
 
     # call-seq:
