@@ -783,17 +783,26 @@ class DateTime < Date
       obj
     end
 
-    # Normalize hour/min/sec.
-    # Negative values: add one period (non-cascading).
-    # After normalization, validate ranges and raise Date::Error if out of range.
-    # 24:00:00 is valid (normalizes to next day 00:00:00).
-    def _normalize_hms(jd, h, m, s)
+    # Normalize and validate a bare hour/min/sec triple, matching the C
+    # extension's valid_time_p: a negative field is brought into range by
+    # adding one period once (non-cascading); anything still out of range
+    # (< 0 or > 59, or hour > 24) is invalid. Does not handle the 24:00:00
+    # roll-over, so a caller can distinguish the strict and carrying cases.
+    def _validate_hms(h, m, s)
       s += 60 if s < 0
       m += 60 if m < 0
       h += 24 if h < 0
-      raise Date::Error, "invalid date" if s >= 60
-      raise Date::Error, "invalid date" if m >= 60
-      raise Date::Error, "invalid date" if h >  24 || h < 0
+      raise Date::Error, "invalid date" if s < 0 || s > 59
+      raise Date::Error, "invalid date" if m < 0 || m > 59
+      raise Date::Error, "invalid date" if h < 0 || h > 24
+      [h, m, s]
+    end
+
+    # Normalize hour/min/sec and apply the strict 24:00:00 rule: an explicit
+    # 24:MM:SS with a non-zero minute or second is invalid, while 24:00:00
+    # rolls over to 00:00:00 of the next day.
+    def _normalize_hms(jd, h, m, s)
+      h, m, s = _validate_hms(h, m, s)
       raise Date::Error, "invalid date" if h == 24 && (m != 0 || s != 0)
       if h == 24
         jd += 1
@@ -844,11 +853,15 @@ class DateTime < Date
       second_r = second.to_r + (minute_r - m_i) * 60
       sec_i    = second_r.floor
       sec_f    = second_r - sec_i
+      # Normalize negative fields (and reject out-of-range ones) before any
+      # rounding carry, so a sub-second that rounds up to a whole second
+      # carries from the real hour/minute rather than a still-negative value.
+      h_i, m_i, sec_i = _validate_hms(h_i, m_i, sec_i)
       if any_float
         # Round the sub-second to the nearest nanosecond (a Rational stays
         # exact). When it rounds up to a whole second, carry into the second,
-        # minute and hour; an explicit out-of-range whole second (e.g. 60.0) is
-        # left for _normalize_hms to reject.
+        # minute and hour (an out-of-range whole second was already rejected
+        # by _validate_hms above).
         sec_f = Rational((sec_f * 1_000_000_000).round, 1_000_000_000)
         if sec_f == 1
           sec_f = 0

@@ -254,6 +254,41 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal('2001-02-04T00:30:00+00:00', DateTime.commercial(2001, 5, 6, 24.5).to_s)
   end
 
+  def test_negative_time_out_of_range_raises
+    # Oracle (C ext valid_time_p): a negative field is brought into range by
+    # adding one period once; if it is still negative, it is invalid.
+    # The boundary -60/-24 is valid (becomes 0), -61/-1000 is not.
+    assert_equal('2001-02-03T00:00:00+00:00', DateTime.new(2001,2,3,0,-60,0).to_s)
+    assert_equal('2001-02-03T00:00:00+00:00', DateTime.new(2001,2,3,0,0,-60).to_s)
+    assert_equal('2001-02-03T00:59:00+00:00', DateTime.new(2001,2,3,0,-1,0).to_s)
+    assert_equal('2001-02-03T00:00:59+00:00', DateTime.new(2001,2,3,0,0,-1).to_s)
+
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,0,-61,0) }
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,0,-1000,0) }
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,0,0,-61) }
+    assert_raise(Date::Error) { DateTime.new(2001,2,3,0,0,-1000) }
+
+    # The same rule applies to jd/ordinal/commercial.
+    assert_equal('2001-02-03T00:59:00+00:00', DateTime.jd(2451944,0,-1,0).to_s)
+    assert_raise(Date::Error) { DateTime.jd(2451944,0,0,-61) }
+    assert_raise(Date::Error) { DateTime.jd(2451944,0,-61,0) }
+    assert_raise(Date::Error) { DateTime.ordinal(2001,34,0,0,-61) }
+    assert_raise(Date::Error) { DateTime.commercial(2001,5,6,0,-61,0) }
+  end
+
+  def test_negative_hour_with_rounding_carry
+    # Oracle (C ext): a negative hour/minute is normalized to its real value
+    # BEFORE a rounded-up sub-second carries; the carry must propagate from
+    # the normalized field (e.g. -1h -> 23h), not from the raw negative one.
+    assert_equal('2001-02-04T00:00:00+00:00',
+                 DateTime.new(2001,2,3,-1,59,59.9999999999).to_s)
+    assert_equal('2001-02-03T01:00:00+00:00',
+                 DateTime.new(2001,2,3,0,-1,59.9999999999).to_s)
+    # Without the rounding carry the negative fields just normalize in place.
+    assert_equal('2001-02-03T23:59:59+00:00',
+                 DateTime.new(2001,2,3,-1,59,59).to_s)
+  end
+
   def test_civil__neg
     d = Date.civil(-1,-1,-1)
     assert_equal([-1, 12, 31], [d.year, d.mon, d.mday])
