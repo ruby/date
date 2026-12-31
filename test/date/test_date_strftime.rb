@@ -116,6 +116,13 @@ class TestDateStrftime < Test::Unit::TestCase
     assert_equal('pm', d.strftime('%P'))
   end
 
+  def test_strftime__large_seconds
+    jd = 2**47
+    assert_equal(((jd - 2440588) * 86400).to_s, DateTime.jd(jd).strftime('%s'))
+    jd = 2**40
+    assert_equal(((jd - 2440588) * 86400000).to_s, DateTime.jd(jd).strftime('%Q'))
+  end
+
   def test_strftime__3_1
     (Date.new(1970,1,1)..Date.new(2037,12,31)).each do |d|
       t = Time.utc(d.year,d.mon,d.mday)
