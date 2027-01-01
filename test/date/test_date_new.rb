@@ -352,9 +352,15 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(0, day['+24:00'])
     assert_equal(0, day['utc+2400'])
     # A bare hour beyond one day exceeds the +/- one day limit and is ignored.
-    assert_equal(0, day['+25'])
-    assert_equal(0, day['+99'])
-    assert_equal(0, day['-99'])
+    assert_warning(/invalid offset is ignored/) do
+      assert_equal(0, day['+25'])
+    end
+    assert_warning(/invalid offset is ignored/) do
+      assert_equal(0, day['+99'])
+    end
+    assert_warning(/invalid offset is ignored/) do
+      assert_equal(0, day['-99'])
+    end
     # A decimal-hour offset (deprecated in the C extension) is not supported
     # here; it is ignored, so the offset is 0. See ruby/date#155.
     assert_equal(0, day['+9.5'])
@@ -366,7 +372,9 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(Rational(1439, 1440), base.new_offset('+23:59').offset)
     assert_equal(0, base.new_offset('+2400').offset)
     assert_equal(0, base.new_offset('+9900').offset)
-    assert_equal(0, base.new_offset('+99').offset)
+    assert_warning(/invalid offset is ignored/) do
+      assert_equal(0, base.new_offset('+99').offset)
+    end
   end
 
   def test_civil__reform

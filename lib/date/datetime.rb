@@ -1081,24 +1081,43 @@ class DateTime < Date
         # A parsed zone may exceed +/- one day (e.g. a bare "+99"); the C
         # extension ignores an out-of-range offset just like the numeric forms.
         if sec < -86400 || sec > 86400
-          warn("invalid offset is ignored", uplevel: 0) if $VERBOSE
+          warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
           return 0
         end
         sec
       when Integer
         # Only whole-day offsets of -1, 0, or 1 are valid; anything else is
         # ignored (offset 0), matching the C extension.
-        (-1..1).cover?(offset) ? offset * 86400 : 0
+        return offset * 86400 if offset == -1 || offset == 0 || offset == 1
+        warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
+        0
       when Float
         # Valid only within +/- one day; out of range is ignored and a
         # fractional second is rounded.
         sec = offset * 86400
-        (sec < -86400 || sec > 86400) ? 0 : sec.round
+        if sec < -86400 || sec > 86400
+          warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
+          return 0
+        end
+        n = sec.round
+        warn("fraction of offset is ignored", uplevel: 2) if $VERBOSE && n != sec
+        n
       when Numeric
         # Rational (and other numerics via to_r) are honored without a range limit.
         r = offset.to_r
         raise TypeError, "#{offset.class} can't be used as offset" unless r.is_a?(Rational)
-        (r * 86400).round
+        sec = r * 86400
+        if sec.denominator == 1
+          n = sec.numerator
+        else
+          n = sec.round
+          warn("fraction of offset is ignored", uplevel: 2) if $VERBOSE
+        end
+        if n < -86400 || n > 86400
+          warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
+          return 0
+        end
+        n
       else
         raise TypeError, "expected numeric"
       end
