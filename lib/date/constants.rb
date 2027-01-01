@@ -302,21 +302,23 @@ class Date
   )/ix.freeze
   private_constant :STRPTIME_ZONE_PAT
 
-  # Priority table for completing partial date fragments (same order as C)
-  # Deep-frozen (nested arrays included) so the table is shareable and fragment
-  # completion works inside a Ractor.
-  COMPLETE_FRAGS_TAB = Ractor.make_shareable([
-    [:time,       [:hour, :min, :sec]],
-    [nil,         [:jd]],
-    [:ordinal,    [:year, :yday, :hour, :min, :sec]],
-    [:civil,      [:year, :mon, :mday, :hour, :min, :sec]],
-    [:commercial, [:cwyear, :cweek, :cwday, :hour, :min, :sec]],
-    [:wday,       [:wday, :hour, :min, :sec]],
-    [:wnum0,      [:year, :wnum0, :wday, :hour, :min, :sec]],
-    [:wnum1,      [:year, :wnum1, :wday, :hour, :min, :sec]],
-    [nil,         [:cwyear, :cweek, :wday, :hour, :min, :sec]],
-    [nil,         [:year, :wnum0, :cwday, :hour, :min, :sec]],
-    [nil,         [:year, :wnum1, :cwday, :hour, :min, :sec]],
-  ])
+  # Priority table for completing partial date fragments (same order as C).
+  # Each nested array is frozen so the whole table is deeply immutable and
+  # shareable, letting fragment completion run inside a Ractor. Freezing the
+  # literals (rather than Ractor.make_shareable) also keeps this file loadable
+  # on engines without Ractor, such as JRuby and TruffleRuby.
+  COMPLETE_FRAGS_TAB = [
+    [:time,       [:hour, :min, :sec].freeze].freeze,
+    [nil,         [:jd].freeze].freeze,
+    [:ordinal,    [:year, :yday, :hour, :min, :sec].freeze].freeze,
+    [:civil,      [:year, :mon, :mday, :hour, :min, :sec].freeze].freeze,
+    [:commercial, [:cwyear, :cweek, :cwday, :hour, :min, :sec].freeze].freeze,
+    [:wday,       [:wday, :hour, :min, :sec].freeze].freeze,
+    [:wnum0,      [:year, :wnum0, :wday, :hour, :min, :sec].freeze].freeze,
+    [:wnum1,      [:year, :wnum1, :wday, :hour, :min, :sec].freeze].freeze,
+    [nil,         [:cwyear, :cweek, :wday, :hour, :min, :sec].freeze].freeze,
+    [nil,         [:year, :wnum0, :cwday, :hour, :min, :sec].freeze].freeze,
+    [nil,         [:year, :wnum1, :cwday, :hour, :min, :sec].freeze].freeze,
+  ].freeze
   private_constant :COMPLETE_FRAGS_TAB
 end
