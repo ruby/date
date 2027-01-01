@@ -1403,11 +1403,11 @@ class Date
     end
 
     # Helper: does token +s+ look like a year? True when it is apostrophe-prefixed
-    # or has more than two significant digits after stripping a leading sign or
-    # apostrophe and any ordinal suffix. Used by s3e to decide year/day swaps.
+    # or longer than two characters. The sign counts toward the length, matching
+    # the C implementation's RSTRING_LEN(...) > 2 check, so "-10" is year-like
+    # but "-9" is not. Used by s3e to decide year/day swaps.
     def s3e_year_like?(s)
-      digits = s.sub(/\A'?-?/, '').sub(/(?:st|nd|rd|th)\z/i, '')
-      digits.length > 2 || s.start_with?("'")
+      s.start_with?("'") || s.sub(/(?:st|nd|rd|th)\z/i, '').length > 2
     end
 
     # Helper: is the numeric year string +num_s+ an explicit (non-abbreviated)

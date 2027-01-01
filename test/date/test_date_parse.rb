@@ -701,6 +701,21 @@ class TestDateParse < Test::Unit::TestCase
     end
   end
 
+  def test__parse_slash_negative_two_digit_year
+    # s3e treats a slash component as a year when its text (the sign counts) is
+    # longer than two characters. So "-10" (three characters) becomes a negative
+    # year and the first field drops back to the day, while "-9" (two
+    # characters) stays a day and the first field is completed as a year.
+    assert_equal([-10, 14, 3], Date._parse('3/14/-10').values_at(:year, :mon, :mday))
+    assert_equal([-9, 14, 3],  Date._parse('3/14/-09').values_at(:year, :mon, :mday))
+    assert_equal([-10, 4, 3],  Date._parse('3/4/-10').values_at(:year, :mon, :mday))
+    assert_equal([-10, 14, 3], Date._parse('03/14/-10').values_at(:year, :mon, :mday))
+    assert_equal([-100, 14, 3], Date._parse('3/14/-100').values_at(:year, :mon, :mday))
+    # A two-character third field is still a day; the first field completes.
+    assert_equal([2003, 14, 9],  Date._parse('3/14/-9').values_at(:year, :mon, :mday))
+    assert_equal([2003, 14, 10], Date._parse('3/14/10').values_at(:year, :mon, :mday))
+  end
+
   def test__parse__2
     h = Date._parse('22:45:59.5')
     assert_equal([22, 45, 59, 5.to_r/10**1], h.values_at(:hour, :min, :sec, :sec_fraction))
