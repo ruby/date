@@ -716,6 +716,23 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal([2003, 14, 10], Date._parse('3/14/10').values_at(:year, :mon, :mday))
   end
 
+  def test__parse_empty_fractional_second
+    # In the digit-sequence parser a trailing "." (or a "." followed by a
+    # non-digit such as a zone sign) leaves an empty fraction. The C extension
+    # still records it as sec_fraction 0, since the fraction group matches the
+    # empty string. Match that.
+    h = Date._parse('12.')
+    assert_equal([12, Rational(0, 1)], h.values_at(:sec, :sec_fraction))
+    h = Date._parse('12.-1')
+    assert_equal([12, Rational(0, 1), '-1', -3600],
+                 h.values_at(:sec, :sec_fraction, :zone, :offset))
+    # A non-empty fraction is unchanged.
+    h = Date._parse('12.5')
+    assert_equal([12, Rational(1, 2)], h.values_at(:sec, :sec_fraction))
+    # The full HH:MM:SS. form keeps its existing behaviour (no sec_fraction).
+    assert_nil(Date._parse('04:05:12.')[:sec_fraction])
+  end
+
   def test__parse_apostrophe_year_completion
     # An apostrophe marks a field as a year, but century completion still
     # depends on the digit count after the apostrophe: more than two digits (or

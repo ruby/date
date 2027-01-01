@@ -1199,8 +1199,10 @@ class Date
           end
         end
 
-        # s4: sec_fraction
-        if s4 && !s4.empty?
+        # s4: sec_fraction. A non-nil match sets it even when empty (a bare "."
+        # or "." before a non-digit), giving sec_fraction 0, as the C extension
+        # does whenever the fraction group participates.
+        if s4
           h[:sec_fraction] = parse_sec_fraction(s4)
         end
 
