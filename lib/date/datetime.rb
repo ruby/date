@@ -73,7 +73,7 @@ class DateTime < Date
   # Returns the hour in range (0..23):
   #
   #   DateTime.new(2001, 2, 3, 4, 5, 6).hour # => 4
-  def hour = @_hour
+  attr_reader :hour
 
   # call-seq:
   #   min -> integer
@@ -81,7 +81,7 @@ class DateTime < Date
   # Returns the minute in range (0..59):
   #
   #   DateTime.new(2001, 2, 3, 4, 5, 6).min # => 5
-  def min = @_min
+  attr_reader :min
   alias minute min
 
   # call-seq:
@@ -90,7 +90,7 @@ class DateTime < Date
   # Returns the second in range (0..59):
   #
   #   DateTime.new(2001, 2, 3, 4, 5, 6).sec # => 6
-  def sec = @_sec
+  attr_reader :sec
   alias second sec
 
   # call-seq:
@@ -100,7 +100,7 @@ class DateTime < Date
   # (Rational(0, 1)...Rational(1, 1)):
   #
   #   DateTime.new(2001, 2, 3, 4, 5, 6.5).sec_fraction # => (1/2)
-  def sec_fraction = @_sec_fraction
+  attr_reader :sec_fraction
   alias second_fraction sec_fraction
 
   # call-seq:
@@ -110,7 +110,7 @@ class DateTime < Date
   #
   #    DateTime.parse('04pm+0730').offset	#=> (5/16)
   def offset
-    Rational(@_of, 86400)
+    Rational(@of, 86400)
   end
 
   # call-seq:
@@ -120,8 +120,8 @@ class DateTime < Date
   #
   #    DateTime.parse('04pm+0730').zone		#=> "+07:30"
   def zone
-    sign = @_of < 0 ? '-' : '+'
-    abs  = @_of.abs
+    sign = @of < 0 ? '-' : '+'
+    abs  = @of.abs
     h    = abs / 3600
     m    = (abs % 3600) / 60
     format('%s%02d:%02d', sign, h, m)
@@ -162,10 +162,10 @@ class DateTime < Date
   # DateTime at the same instant -- hash equal (as they are #eql?), without
   # building a Rational.
   def hash
-    secs = @_hour * 3600 + @_min * 60 + @_sec - @_of
+    secs = @hour * 3600 + @min * 60 + @sec - @of
     carry, df = secs.divmod(86400)
-    sf = (@_sec_fraction * 1_000_000_000).to_i
-    [@_jd + carry, df, sf].hash
+    sf = (@sec_fraction * 1_000_000_000).to_i
+    [@jd + carry, df, sf].hash
   end
 
   # call-seq:
@@ -175,8 +175,8 @@ class DateTime < Date
   #
   #   DateTime.new(2001,2,3,12).day_fraction # => (1/2)
   def day_fraction
-    @_day_fraction ||= Rational(@_hour * 3600 + @_min * 60 + @_sec, 86400) +
-      Rational(@_sec_fraction.numerator, @_sec_fraction.denominator * 86400)
+    @day_fraction ||= Rational(@hour * 3600 + @min * 60 + @sec, 86400) +
+      Rational(@sec_fraction.numerator, @sec_fraction.denominator * 86400)
   end
 
   # call-seq:
@@ -188,7 +188,7 @@ class DateTime < Date
   #    DateTime.new(2001,2,3,4,5,6,'+7').ajd	#=> (11769328217/4800)
   #    DateTime.new(2001,2,2,14,5,6,'-7').ajd	#=> (11769328217/4800)
   def ajd
-    Rational(@_jd) + day_fraction - offset - 0.5r
+    Rational(@jd) + day_fraction - offset - 0.5r
   end
 
   # ---------------------------------------------------------------------------
@@ -212,7 +212,7 @@ class DateTime < Date
   def +(other)
     case other
     when Integer
-      self.class.__send__(:_new_dt_from_jd_time,@_jd + other, @_hour, @_min, @_sec, @_sec_fraction, @_of, @_start)
+      self.class.__send__(:_new_dt_from_jd_time,@jd + other, @hour, @min, @sec, @sec_fraction, @of, @start)
     when Rational, Float
       # other is days (may be fractional) - add as seconds. A Float carries only
       # nanosecond precision, so round its sub-day part to the nearest nanosecond
@@ -226,7 +226,7 @@ class DateTime < Date
       else
         extra_sec = other.to_r * 86400
       end
-      total_r   = Rational(@_jd) * 86400 + @_hour * 3600 + @_min * 60 + @_sec + @_sec_fraction + extra_sec
+      total_r   = Rational(@jd) * 86400 + @hour * 3600 + @min * 60 + @sec + @sec_fraction + extra_sec
       jd  = (total_r / 86400).floor
       rem = total_r - jd * 86400
       h   = rem.to_i / 3600
@@ -235,7 +235,7 @@ class DateTime < Date
       s_r = rem - m * 60
       s_i = s_r.floor
       s_f = s_r - s_i
-      self.class.__send__(:_new_dt_from_jd_time,jd, h, m, s_i, s_f, @_of, @_start)
+      self.class.__send__(:_new_dt_from_jd_time,jd, h, m, s_i, s_f, @of, @start)
     when Numeric
       r = other.to_r
       raise TypeError, "#{other.class} can't be coerced into Integer" unless r.is_a?(Rational)
@@ -283,7 +283,7 @@ class DateTime < Date
   # Returns a new DateTime object representing the time +n+ months later;
   # the time of day and offset are preserved. (Date#<< delegates to this.)
   def >>(n)
-    self.class.__send__(:_new_dt_from_jd_time, month_shifted_jd(n), @_hour, @_min, @_sec, @_sec_fraction, @_of, @_start)
+    self.class.__send__(:_new_dt_from_jd_time, month_shifted_jd(n), @hour, @min, @sec, @sec_fraction, @of, @start)
   end
 
   # call-seq:
@@ -299,7 +299,7 @@ class DateTime < Date
   # See argument {start}[rdoc-ref:language/calendars.rdoc@Argument+start].
   def new_start(start = Date::ITALY)
     start = self.class.__send__(:validate_start, start) unless start.equal?(Date::ITALY)
-    self.class.__send__(:_new_dt_from_jd_time, @_jd, @_hour, @_min, @_sec, @_sec_fraction, @_of, start)
+    self.class.__send__(:_new_dt_from_jd_time, @jd, @hour, @min, @sec, @sec_fraction, @of, start)
   end
 
   # call-seq:
@@ -314,11 +314,11 @@ class DateTime < Date
     of_sec = self.class.__send__(:_parse_offset, of)
     # Keep the same absolute instant, re-expressed in the new offset: shift the
     # locally stored wall-clock fields by the change in offset.
-    total = @_jd * 86400 + @_hour * 3600 + @_min * 60 + @_sec + (of_sec - @_of)
+    total = @jd * 86400 + @hour * 3600 + @min * 60 + @sec + (of_sec - @of)
     jd2, rem = total.divmod(86400)
     h, rem = rem.divmod(3600)
     m, s = rem.divmod(60)
-    self.class.__send__(:_new_dt_from_jd_time, jd2, h, m, s, @_sec_fraction, of_sec, @_start)
+    self.class.__send__(:_new_dt_from_jd_time, jd2, h, m, s, @sec_fraction, of_sec, @start)
   end
 
   # ---------------------------------------------------------------------------
@@ -350,7 +350,7 @@ class DateTime < Date
   def jisx0301(n = 0)
     n = _num_to_int(n)
     ERA_TABLE.each do |start_jd, era, base_year|
-      if @_jd >= start_jd
+      if @jd >= start_jd
         era_year = year - base_year
         if n <= 0
           return format('%s%02d.%02d.%02dT%02d:%02d:%02d%s',
@@ -495,11 +495,11 @@ class DateTime < Date
   # The Julian Day number and seconds are given in UTC; the offset and start
   # (cutover) follow.
   def inspect
-    utc_total = @_jd * 86400 + @_hour * 3600 + @_min * 60 + @_sec - @_of
+    utc_total = @jd * 86400 + @hour * 3600 + @min * 60 + @sec - @of
     utc_jd, utc_sec = utc_total.divmod(86400)
-    nano = @_sec_fraction * 1_000_000_000
+    nano = @sec_fraction * 1_000_000_000
     nano_s = nano.denominator == 1 ? nano.numerator.to_s : "(#{nano.numerator}/#{nano.denominator})"
-    of_s = @_of < 0 ? "-#{-@_of}" : "+#{@_of}"
+    of_s = @of < 0 ? "-#{-@of}" : "+#{@of}"
     "#<#{self.class}: #{to_s} ((#{utc_jd}j,#{utc_sec}s,#{nano_s}n),#{of_s}s,#{inspect_sg}j)>"
   end
 
@@ -515,21 +515,21 @@ class DateTime < Date
     # 6-element format: [nth, jd, df, sf, of, sg]. Like the C extension, jd and
     # df hold the UTC instant (local time minus the offset), and sf is the
     # sub-second part scaled to nanoseconds, kept as an Integer when whole.
-    jd_carry, df = (@_hour * 3600 + @_min * 60 + @_sec - @_of).divmod(86400)
-    sf = @_sec_fraction * 1_000_000_000
+    jd_carry, df = (@hour * 3600 + @min * 60 + @sec - @of).divmod(86400)
+    sf = @sec_fraction * 1_000_000_000
     sf = sf.numerator if sf.denominator == 1
     # Split the UTC jd into whole periods (nth) plus the within-period remainder,
     # like the C extension, so the dump loads back through the C extension.
-    nth, jd = (@_jd + jd_carry).divmod(CM_PERIOD)
-    array = [nth, jd, df, sf, @_of, @_start]
+    nth, jd = (@jd + jd_carry).divmod(CM_PERIOD)
+    array = [nth, jd, df, sf, @of, @start]
     marshal_dump_extra_ivars(array)
     array
   end
 
   # DateTime keeps more state of its own than Date; exclude all of it so only a
   # subclass's ivars travel through Marshal.
-  DATETIME_IVARS = %i[@_jd @_start @_year @_month @_day
-                      @_day_fraction @_hour @_min @_sec @_sec_fraction @_of].freeze
+  DATETIME_IVARS = %i[@jd @start @year @month @day
+                      @day_fraction @hour @min @sec @sec_fraction @of].freeze
   private_constant :DATETIME_IVARS
 
   private def marshal_own_ivars
@@ -596,7 +596,7 @@ class DateTime < Date
   #
   # Returns a Date object which denotes self.
   def to_date
-    Date.__send__(:new_from_jd, @_jd, @_start)
+    Date.__send__(:new_from_jd, @jd, @start)
   end
 
   # call-seq:
@@ -612,11 +612,11 @@ class DateTime < Date
   #
   # Returns a Time object which denotes self.
   def to_time
-    y, m, d = self.class.__send__(:jd_to_gregorian, @_jd)
+    y, m, d = self.class.__send__(:jd_to_gregorian, @jd)
     # Build the Time at this offset even when it is zero. The C extension
     # returns a fixed-offset +00:00 Time (whose #utc? is false), not a UTC
     # Time, so Time.utc must not be used here.
-    Time.new(y, m, d, @_hour, @_min, @_sec + @_sec_fraction, @_of)
+    Time.new(y, m, d, @hour, @min, @sec + @sec_fraction, @of)
   end
 
   # ---------------------------------------------------------------------------
@@ -1138,48 +1138,48 @@ class DateTime < Date
   alias zone_str zone
 
   def of_seconds
-    @_of
+    @of
   end
 
   # Overrides of the Date strftime time-part helpers (see Date#strftime_hms):
   # a DateTime renders its actual time instead of the Date literals.
   def strftime_hms
-    "#{PAD2[@_hour]}:#{PAD2[@_min]}:#{PAD2[@_sec]}"
+    "#{PAD2[@hour]}:#{PAD2[@min]}:#{PAD2[@sec]}"
   end
 
   def strftime_hm
-    "#{PAD2[@_hour]}:#{PAD2[@_min]}"
+    "#{PAD2[@hour]}:#{PAD2[@min]}"
   end
 
   def strftime_r12
-    h = @_hour % 12
+    h = @hour % 12
     h = 12 if h == 0
-    "#{PAD2[h]}:#{PAD2[@_min]}:#{PAD2[@_sec]} #{@_hour < 12 ? 'AM' : 'PM'}"
+    "#{PAD2[h]}:#{PAD2[@min]}:#{PAD2[@sec]} #{@hour < 12 ? 'AM' : 'PM'}"
   end
 
   def strftime_zoff
-    of = @_of
+    of = @of
     sign = of < 0 ? '-' : '+'
     abs = of.abs
     "#{sign}#{PAD2[abs / 3600]}#{PAD2[(abs % 3600) / 60]}"
   end
 
   def _init_datetime(jd, h, m, s, sf, of, sg)
-    @_jd            = jd
+    @jd            = jd
     # Store the cutover as a Float so #start/#hash/marshal stay consistent
     # (see Date#initialize).
-    @_start         = sg.to_f
-    @_day_fraction  = nil
-    @_hour          = h
-    @_min           = m
-    @_sec           = s
-    @_sec_fraction  = sf.is_a?(Rational) ? sf : Rational(sf)
-    @_of            = of.to_i
+    @start         = sg.to_f
+    @day_fraction  = nil
+    @hour          = h
+    @min           = m
+    @sec           = s
+    @sec_fraction  = sf.is_a?(Rational) ? sf : Rational(sf)
+    @of            = of.to_i
     # Initialize lazily-computed (inherited from Date) civil ivars up front so
     # every DateTime instance shares a single object shape.
-    @_year          = nil
-    @_month         = nil
-    @_day           = nil
+    @year          = nil
+    @month         = nil
+    @day           = nil
   end
 
   def _split_second(second)

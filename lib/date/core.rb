@@ -357,7 +357,7 @@ class Date
     # valid; NaN and any finite value outside VALID_START_MIN..VALID_START_MAX
     # are ignored, falling back to ITALY with a (verbose-only) warning. Every
     # public constructor that accepts a +start+ runs its argument through this
-    # before using it, so the calendar math and the stored @_start agree.
+    # before using it, so the calendar math and the stored @start agree.
     def validate_start(sg)
       # Convert the start the way the C extension's NUM2DBL does: a Numeric via
       # #to_f; nil/true/false and the builtin non-numerics (String, Symbol) are
@@ -649,7 +649,7 @@ class Date
   #   (Date.new(1, 1, 1) - 1).year # => 0
   #
   def year
-    @_year || (internal_civil; @_year)
+    @year || (internal_civil; @year)
   end
 
   # call-seq:
@@ -660,7 +660,7 @@ class Date
   #   Date.new(2001, 2, 3).mon # => 2
   #
   def month
-    @_month || (internal_civil; @_month)
+    @month || (internal_civil; @month)
   end
   alias mon month
 
@@ -672,7 +672,7 @@ class Date
   #   Date.new(2001, 2, 3).mday # => 3
   #
   def day
-    @_day || (internal_civil; @_day)
+    @day || (internal_civil; @day)
   end
   alias mday day
 
@@ -685,9 +685,9 @@ class Date
   #    DateTime.new(2001,2,3,4,5,6,'+7').jd	#=> 2451944
   #    DateTime.new(2001,2,3,4,5,6,'-7').jd	#=> 2451944
   def jd
-    # An allocated-but-uninitialized Date (Date.allocate) has no @_jd; the C
+    # An allocated-but-uninitialized Date (Date.allocate) has no @jd; the C
     # extension treats such an object as jd 0, so default to 0 here.
-    @_jd || 0
+    @jd || 0
   end
 
   # call-seq:
@@ -713,7 +713,7 @@ class Date
   def start
     # Default to ITALY for an allocated-but-uninitialized Date, matching the
     # C extension (see #jd).
-    @_start || ITALY.to_f
+    @start || ITALY.to_f
   end
 
   # call-seq:
@@ -726,7 +726,7 @@ class Date
   #    DateTime.new(2001,2,2,14,5,6,'-7').ajd	#=> (11769328217/4800)
   def ajd
     # A Date is at midnight (no day fraction), so ajd is jd - 1/2.
-    Rational(@_jd * 2 - 1, 2)
+    Rational(@jd * 2 - 1, 2)
   end
 
   # call-seq:
@@ -750,7 +750,7 @@ class Date
   #    DateTime.new(2001,2,3,4,5,6,'+7').mjd	#=> 51943
   #    DateTime.new(2001,2,3,4,5,6,'-7').mjd	#=> 51943
   def mjd
-    @_jd - 2400001
+    @jd - 2400001
   end
 
   # call-seq:
@@ -764,7 +764,7 @@ class Date
   #   Date.new(2001, 2, 3).ld # => 152784
   #
   def ld
-    @_jd - 2299160
+    @jd - 2299160
   end
 
   # call-seq:
@@ -776,8 +776,8 @@ class Date
   #
   def yday
     internal_civil
-    jd_jan1 = self.class.__send__(:civil_to_jd, @_year, 1, 1, @_start)
-    @_jd - jd_jan1 + 1
+    jd_jan1 = self.class.__send__(:civil_to_jd, @year, 1, 1, @start)
+    @jd - jd_jan1 + 1
   end
 
   # call-seq:
@@ -788,7 +788,7 @@ class Date
   #   Date.new(2001, 2, 3).wday # => 6
   #
   def wday
-    (@_jd + 1) % 7
+    (@jd + 1) % 7
   end
 
   # call-seq:
@@ -851,16 +851,16 @@ class Date
   #
   def leap?
     internal_civil
-    if @_jd < @_start  # julian?
+    if @jd < @start  # julian?
       # The date is in the Julian part, but the calendar reform may fall between
       # January and March of this year, so February's length is not simply the
       # Julian rule. Ask whether the day before March 1 (under this date's own
       # start) is the 29th, which is how the C extension decides.
-      jd_mar1 = self.class.__send__(:civil_to_jd, @_year, 3, 1, @_start)
-      _, _, last_feb_day = self.class.__send__(:jd_to_civil, jd_mar1 - 1, @_start)
+      jd_mar1 = self.class.__send__(:civil_to_jd, @year, 3, 1, @start)
+      _, _, last_feb_day = self.class.__send__(:jd_to_civil, jd_mar1 - 1, @start)
       last_feb_day == 29
     else
-      (@_year % 4 == 0 && @_year % 100 != 0) || @_year % 400 == 0
+      (@year % 4 == 0 && @year % 100 != 0) || @year % 400 == 0
     end
   end
 
@@ -874,7 +874,7 @@ class Date
   #   (Date.new(1582, 10, 15) - 1).gregorian? # => false
   #
   def gregorian?
-    jd >= @_start
+    jd >= @start
   end
 
   # call-seq:
@@ -904,12 +904,12 @@ class Date
   #
   def new_start(start = ITALY)
     obj = self.class.__send__(:_basic_allocate)
-    obj.instance_variable_set(:@_jd, @_jd)
+    obj.instance_variable_set(:@jd, @jd)
     # Store the cutover as a Float so #start/#hash/marshal stay consistent
     # (see #initialize). An invalid start is ignored (see Date.validate_start);
     # the default ITALY needs no validation and skips the dispatch.
     start = self.class.__send__(:validate_start, start) unless start.equal?(ITALY)
-    obj.instance_variable_set(:@_start, start.to_f)
+    obj.instance_variable_set(:@start, start.to_f)
     obj
   end
 
@@ -1046,7 +1046,7 @@ class Date
       # DateTimes that denote the same moment with different offsets compare
       # equal, matching the C extension.
       if instance_of?(Date) && other.instance_of?(Date)
-        @_jd <=> other.jd
+        @jd <=> other.jd
       else
         ajd <=> other.ajd
       end
@@ -1067,7 +1067,7 @@ class Date
   def eql?(other)
     return false unless other.is_a?(Date)
     if instance_of?(Date) && other.instance_of?(Date)
-      @_jd == other.jd
+      @jd == other.jd
     else
       ajd == other.ajd
     end
@@ -1078,7 +1078,7 @@ class Date
     # sub-second nanoseconds) in UTC, the way the C extension does, so values
     # that are #eql? hash equal without building a Rational (as ajd.hash did).
     # A plain Date has no time or offset, so the triple is simply (jd, 0, 0).
-    [@_jd, 0, 0].hash
+    [@jd, 0, 0].hash
   end
 
   # call-seq:
@@ -1150,13 +1150,13 @@ class Date
   def +(other)
     case other
     when Integer
-      self.class.__send__(:new_from_jd, @_jd + other, @_start)
+      self.class.__send__(:new_from_jd, @jd + other, @start)
     when Numeric
       r = other.to_r
       raise TypeError, "#{other.class} can't be coerced into Integer" unless r.is_a?(Rational)
       # Date designates a whole day, so a fractional number of days is invalid.
       raise Date::Error, "invalid fraction" unless r.denominator == 1
-      self.class.__send__(:new_from_jd, @_jd + r.numerator, @_start)
+      self.class.__send__(:new_from_jd, @jd + r.numerator, @start)
     else
       raise TypeError, "expected numeric"
     end
@@ -1186,18 +1186,18 @@ class Date
       # (fast path); otherwise use the absolute instants so an offset on either
       # side is accounted for, matching the C extension.
       if instance_of?(Date) && other.instance_of?(Date)
-        Rational(@_jd - other.jd)
+        Rational(@jd - other.jd)
       else
         ajd - other.ajd
       end
     when Integer
-      self.class.__send__(:new_from_jd, @_jd - other, @_start)
+      self.class.__send__(:new_from_jd, @jd - other, @start)
     when Numeric
       r = other.to_r
       raise TypeError, "#{other.class} can't be coerced into Integer" unless r.is_a?(Rational)
       # Date designates a whole day, so a fractional number of days is invalid.
       raise Date::Error, "invalid fraction" unless r.denominator == 1
-      self.class.__send__(:new_from_jd, @_jd - r.numerator, @_start)
+      self.class.__send__(:new_from_jd, @jd - r.numerator, @start)
     else
       raise TypeError, "expected numeric"
     end
@@ -1229,7 +1229,7 @@ class Date
   #   d2 = d1 >> -1 # => #<Date: 2001-01-28>
   #
   def >>(n)
-    self.class.__send__(:new_from_jd, month_shifted_jd(n), @_start)
+    self.class.__send__(:new_from_jd, month_shifted_jd(n), @start)
   end
 
   # Coerce a month count to an Integer the way the C extension does: a
@@ -1247,12 +1247,12 @@ class Date
   # cutover). Shared with DateTime#>> so the time of day can be preserved.
   private def month_shifted_jd(n)
     internal_civil
-    m2 = @_month + month_offset_int(n)
-    y2 = @_year + (m2 - 1).div(12)
+    m2 = @month + month_offset_int(n)
+    y2 = @year + (m2 - 1).div(12)
     m2 = (m2 - 1) % 12 + 1
     klass = self.class
-    sg = @_start
-    d2 = @_day
+    sg = @start
+    d2 = @day
     # Decrement the day until the date exists. This handles both a day past the
     # end of the target month (e.g. Jan 31 >> 1 -> Feb 28/29) and a day that
     # falls in the calendar-reform gap (e.g. 1582-09-10 >> 1 -> 1582-10-04),
@@ -1392,22 +1392,22 @@ class Date
     if Integer === step && instance_of?(Date) && limit.instance_of?(Date)
       raise ArgumentError, "step can't be 0" if step == 0
       limit_jd = limit.jd
-      sg = @_start
+      sg = @start
       if step > 0
-        jd = @_jd
+        jd = @jd
         while jd <= limit_jd
           obj = Date.__send__(:_basic_allocate)
-          obj.instance_variable_set(:@_jd, jd)
-          obj.instance_variable_set(:@_start, sg)
+          obj.instance_variable_set(:@jd, jd)
+          obj.instance_variable_set(:@start, sg)
           yield obj
           jd += step
         end
       else
-        jd = @_jd
+        jd = @jd
         while jd >= limit_jd
           obj = Date.__send__(:_basic_allocate)
-          obj.instance_variable_set(:@_jd, jd)
-          obj.instance_variable_set(:@_start, sg)
+          obj.instance_variable_set(:@jd, jd)
+          obj.instance_variable_set(:@start, sg)
           yield obj
           jd += step
         end
@@ -1440,13 +1440,13 @@ class Date
   def upto(max, &block)
     return to_enum(:upto, max) unless block_given?
     if instance_of?(Date) && max.instance_of?(Date)
-      jd = @_jd
+      jd = @jd
       max_jd = max.jd
-      sg = @_start
+      sg = @start
       while jd <= max_jd
         obj = Date.__send__(:_basic_allocate)
-        obj.instance_variable_set(:@_jd, jd)
-        obj.instance_variable_set(:@_start, sg)
+        obj.instance_variable_set(:@jd, jd)
+        obj.instance_variable_set(:@start, sg)
         yield obj
         jd += 1
       end
@@ -1462,13 +1462,13 @@ class Date
   def downto(min, &block)
     return to_enum(:downto, min) unless block_given?
     if instance_of?(Date) && min.instance_of?(Date)
-      jd = @_jd
+      jd = @jd
       min_jd = min.jd
-      sg = @_start
+      sg = @start
       while jd >= min_jd
         obj = Date.__send__(:_basic_allocate)
-        obj.instance_variable_set(:@_jd, jd)
-        obj.instance_variable_set(:@_start, sg)
+        obj.instance_variable_set(:@jd, jd)
+        obj.instance_variable_set(:@start, sg)
         yield obj
         jd -= 1
       end
@@ -1497,7 +1497,7 @@ class Date
   #   Date.new(2001, 2, 3).to_datetime # => #<DateTime: 2001-02-03T00:00:00+00:00>
   #
   def to_datetime
-    DateTime.new(year, month, day, 0, 0, 0, 0, @_start)
+    DateTime.new(year, month, day, 0, 0, 0, 0, @start)
   end
 
   # call-seq:
@@ -1511,7 +1511,7 @@ class Date
   #   Date.new(2001, 2, 3, Date::JULIAN).to_time # => 2001-02-16 00:00:00 -0600
   #
   def to_time
-    year, month, day = self.class.__send__(:jd_to_gregorian, @_jd)
+    year, month, day = self.class.__send__(:jd_to_gregorian, @jd)
     Time.local(year, month, day)
   end
 
@@ -1523,7 +1523,7 @@ class Date
   # keeps a Date's state off-object, so any other ivar on the object is a
   # subclass's and is a generic ivar it copies through Marshal; mirror that by
   # carrying every ivar except these through marshal_dump/marshal_load.
-  DATE_IVARS = %i[@_jd @_start @_year @_month @_day].freeze
+  DATE_IVARS = %i[@jd @start @year @month @day].freeze
   private_constant :DATE_IVARS
 
   # :nodoc:
@@ -1532,8 +1532,8 @@ class Date
     # so df and sf are always 0. Split jd into whole periods (nth) plus the
     # remainder within one period, like the C extension, so the stored jd stays
     # in range and the dump loads back through the C extension.
-    nth, jd = @_jd.divmod(CM_PERIOD)
-    array = [nth, jd, 0, 0, 0, @_start]
+    nth, jd = @jd.divmod(CM_PERIOD)
+    array = [nth, jd, 0, 0, 0, @start]
     marshal_dump_extra_ivars(array)
     array
   end
@@ -1666,15 +1666,15 @@ class Date
   #
   def asctime
     internal_civil
-    d = @_day
+    d = @day
     d_s = d < 10 ? " #{d}" : d.to_s
-    y = @_year
+    y = @year
     y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
-    w = (@_jd + 1) % 7
+    w = (@jd + 1) % 7
     if instance_of?(Date)
-      "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@_month]} #{d_s} 00:00:00 #{y_s}"
+      "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@month]} #{d_s} 00:00:00 #{y_s}"
     else
-      "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@_month]} #{d_s} #{PAD2[internal_hour]}:#{PAD2[internal_min]}:#{PAD2[internal_sec]} #{y_s}"
+      "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@month]} #{d_s} #{PAD2[internal_hour]}:#{PAD2[internal_min]}:#{PAD2[internal_sec]} #{y_s}"
     end
   end
   alias_method :ctime, :asctime
@@ -1701,13 +1701,13 @@ class Date
   #
   def rfc2822
     internal_civil
-    w = (@_jd + 1) % 7
-    y = @_year
+    w = (@jd + 1) % 7
+    y = @year
     y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
     if instance_of?(Date)
-      "#{ABBR_DAYNAMES[w]}, #{@_day} #{ABBR_MONTHNAMES[@_month]} #{y_s} 00:00:00 +0000"
+      "#{ABBR_DAYNAMES[w]}, #{@day} #{ABBR_MONTHNAMES[@month]} #{y_s} 00:00:00 +0000"
     else
-      "#{ABBR_DAYNAMES[w]}, #{@_day} #{ABBR_MONTHNAMES[@_month]} #{y_s} #{PAD2[internal_hour]}:#{PAD2[internal_min]}:#{PAD2[internal_sec]} #{strftime_zoff}"
+      "#{ABBR_DAYNAMES[w]}, #{@day} #{ABBR_MONTHNAMES[@month]} #{y_s} #{PAD2[internal_hour]}:#{PAD2[internal_min]}:#{PAD2[internal_sec]} #{strftime_zoff}"
     end
   end
   alias_method :rfc822, :rfc2822
@@ -1722,11 +1722,11 @@ class Date
   #
   def httpdate
     internal_civil
-    w = (@_jd + 1) % 7
-    y = @_year
+    w = (@jd + 1) % 7
+    y = @year
     y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
     unless is_a?(DateTime)
-      "#{ABBR_DAYNAMES[w]}, #{PAD2[@_day]} #{ABBR_MONTHNAMES[@_month]} #{y_s} 00:00:00 GMT"
+      "#{ABBR_DAYNAMES[w]}, #{PAD2[@day]} #{ABBR_MONTHNAMES[@month]} #{y_s} 00:00:00 GMT"
     else
       # HTTP dates are always in GMT, so convert the instant to UTC first.
       u = new_offset(0)
@@ -1747,20 +1747,20 @@ class Date
   #
   def jisx0301
     internal_civil
-    jd = @_jd
-    m = @_month
-    d = @_day
+    jd = @jd
+    m = @month
+    d = @day
     md = "#{PAD2[m]}.#{PAD2[d]}"
     if jd >= 2458605       # Reiwa (2019-05-01)
-      "R#{jisx_era_year(@_year - 2018)}.#{md}"
+      "R#{jisx_era_year(@year - 2018)}.#{md}"
     elsif jd >= 2447535    # Heisei (1989-01-08)
-      "H#{jisx_era_year(@_year - 1988)}.#{md}"
+      "H#{jisx_era_year(@year - 1988)}.#{md}"
     elsif jd >= 2424875    # Showa (1926-12-25)
-      "S#{jisx_era_year(@_year - 1925)}.#{md}"
+      "S#{jisx_era_year(@year - 1925)}.#{md}"
     elsif jd >= 2419614    # Taisho (1912-07-30)
-      "T#{jisx_era_year(@_year - 1911)}.#{md}"
+      "T#{jisx_era_year(@year - 1911)}.#{md}"
     elsif jd >= 2405160    # Meiji (1873-01-01)
-      "M#{jisx_era_year(@_year - 1867)}.#{md}"
+      "M#{jisx_era_year(@year - 1867)}.#{md}"
     else
       to_s
     end
@@ -1777,8 +1777,8 @@ class Date
   #
   def to_s
     internal_civil
-    suffix = MONTH_DAY_SUFFIX[@_month][@_day]
-    y = @_year
+    suffix = MONTH_DAY_SUFFIX[@month][@day]
+    y = @year
     if y >= 1000
       # Fast path: 4-digit year needs no zero-padding (most common case).
       y.to_s << suffix
@@ -1810,14 +1810,14 @@ class Date
   #   # => "#<Date: 2001-02-03 ((2451944j,0s,0n),+0s,2299161j)>"
   #
   def inspect
-    "#<#{self.class}: #{to_s} ((#{@_jd}j,0s,0n),+0s,#{inspect_sg}j)>"
+    "#<#{self.class}: #{to_s} ((#{@jd}j,0s,0n),+0s,#{inspect_sg}j)>"
   end
 
   # Format the start (cutover) for #inspect: "Inf"/"-Inf" for the infinite
   # sentinels, otherwise the integer part of the start (matching the C
   # extension, which prints a whole jd even for a fractional start).
   private def inspect_sg
-    sg = @_start
+    sg = @start
     if sg == Float::INFINITY
       'Inf'
     elsif sg == -Float::INFINITY
@@ -1908,30 +1908,30 @@ class Date
   # Set the internal state from an already-computed Julian Day number. Used by
   # the public #initialize and by Date.new_from_jd for internal construction.
   def init_from_jd(jd, sg, year = nil, month = nil, day = nil)
-    @_jd            = jd
+    @jd            = jd
     # Store the cutover as a Float. Keeps #start, #hash and marshal output
     # consistent regardless of whether the caller passed an Integer (e.g. ITALY)
     # or a Float sentinel. The public constructors have already validated and
     # normalized +sg+ (see Date.validate_start); internal callers pass an
-    # already-valid @_start, so no re-validation happens on this hot path.
-    @_start         = sg.to_f
+    # already-valid @start, so no re-validation happens on this hot path.
+    @start         = sg.to_f
     # Cache the civil fields when the caller already knows them (the fast path
     # passes them), so #year/#month/#day need not recompute them. When unknown
     # they stay nil and are computed lazily by #internal_civil. Every instance
     # assigns all three here, so the object shape is stable regardless of which
     # path constructed it. (yday/cweek/cwyear are not cached; see #yday/#cweek.)
-    @_year          = year
-    @_month         = month
-    @_day           = day
+    @year          = year
+    @month         = month
+    @day           = day
   end
   private :init_from_jd
 
   def internal_civil
-    return if @_year
+    return if @year
     # Fall back to jd 0 / ITALY for an allocated-but-uninitialized Date, so
     # #to_s and friends behave as the C extension does rather than raising.
-    jd = @_jd || 0
-    start = @_start || ITALY.to_f
+    jd = @jd || 0
+    start = @start || ITALY.to_f
     if start == Float::INFINITY        # always Julian
       b = 0
       c = jd + 32082
@@ -1946,15 +1946,15 @@ class Date
     d = (4 * c + 3) / 1461
     e = c - (1461 * d) / 4
     m = (5 * e + 2) / 153
-    @_day   = e - (153 * m + 2) / 5 + 1
-    @_month = m + 3 - 12 * (m / 10)
-    @_year  = 100 * b + d - 4800 + m / 10
+    @day   = e - (153 * m + 2) / 5 + 1
+    @month = m + 3 - 12 * (m / 10)
+    @year  = 100 * b + d - 4800 + m / 10
   end
 
   # Compute [cwyear, cweek] from the Julian Day. Recomputed on each access
   # rather than cached, since commercial fields are rarely read repeatedly.
   def compute_commercial
-    y, cw, = self.class.__send__(:jd_to_commercial, @_jd, @_start)
+    y, cw, = self.class.__send__(:jd_to_commercial, @jd, @start)
     [y, cw]
   end
 
