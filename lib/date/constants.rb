@@ -90,12 +90,12 @@ class Date
   # The inner arrays are frozen so the whole table is shareable and the lookup
   # works inside a Ractor.
   ERA_TABLE = [
-    [2458605, 'R', 2018].freeze,  # Reiwa:   2019-05-01
-    [2447535, 'H', 1988].freeze,  # Heisei:  1989-01-08
-    [2424875, 'S', 1925].freeze,  # Showa:   1926-12-25
-    [2419614, 'T', 1911].freeze,  # Taisho:  1912-07-30
-    [2405160, 'M', 1867].freeze,  # Meiji:   1873-01-01
-  ].freeze
+    [2458605, 'R', 2018],  # Reiwa:   2019-05-01
+    [2447535, 'H', 1988],  # Heisei:  1989-01-08
+    [2424875, 'S', 1925],  # Showa:   1926-12-25
+    [2419614, 'T', 1911],  # Taisho:  1912-07-30
+    [2405160, 'M', 1867],  # Meiji:   1873-01-01
+  ].freeze.each(&:freeze)
   private_constant :ERA_TABLE
 
   # Pre-built "-MM-DD" suffixes for all valid month/day combinations.
@@ -308,17 +308,17 @@ class Date
   # literals (rather than Ractor.make_shareable) also keeps this file loadable
   # on engines without Ractor, such as JRuby and TruffleRuby.
   COMPLETE_FRAGS_TAB = [
-    [:time,       [:hour, :min, :sec].freeze].freeze,
-    [nil,         [:jd].freeze].freeze,
-    [:ordinal,    [:year, :yday, :hour, :min, :sec].freeze].freeze,
-    [:civil,      [:year, :mon, :mday, :hour, :min, :sec].freeze].freeze,
-    [:commercial, [:cwyear, :cweek, :cwday, :hour, :min, :sec].freeze].freeze,
-    [:wday,       [:wday, :hour, :min, :sec].freeze].freeze,
-    [:wnum0,      [:year, :wnum0, :wday, :hour, :min, :sec].freeze].freeze,
-    [:wnum1,      [:year, :wnum1, :wday, :hour, :min, :sec].freeze].freeze,
-    [nil,         [:cwyear, :cweek, :wday, :hour, :min, :sec].freeze].freeze,
-    [nil,         [:year, :wnum0, :cwday, :hour, :min, :sec].freeze].freeze,
-    [nil,         [:year, :wnum1, :cwday, :hour, :min, :sec].freeze].freeze,
-  ].freeze
+    [:time,       [:hour, :min, :sec]],
+    [nil,         [:jd]],
+    [:ordinal,    [:year, :yday, :hour, :min, :sec]],
+    [:civil,      [:year, :mon, :mday, :hour, :min, :sec]],
+    [:commercial, [:cwyear, :cweek, :cwday, :hour, :min, :sec]],
+    [:wday,       [:wday, :hour, :min, :sec]],
+    [:wnum0,      [:year, :wnum0, :wday, :hour, :min, :sec]],
+    [:wnum1,      [:year, :wnum1, :wday, :hour, :min, :sec]],
+    [nil,         [:cwyear, :cweek, :wday, :hour, :min, :sec]],
+    [nil,         [:year, :wnum0, :cwday, :hour, :min, :sec]],
+    [nil,         [:year, :wnum1, :cwday, :hour, :min, :sec]],
+  ].freeze.each { |v| v.freeze.last.freeze }
   private_constant :COMPLETE_FRAGS_TAB
 end
