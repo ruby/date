@@ -170,13 +170,10 @@ class Date
         h[:mon]    = ABBR_MONTH_NUM[m[3].downcase]
         y_s = m[4]
         y = y_s.to_i
-        ylen = y_s[0] == '-' ? y_s.length - 1 : y_s.length
-        if ylen < 4
-          if ylen == 3
-            h[:year] = y + 1900
-          else
-            h[:year] = y >= 50 ? y + 1900 : y + 2000
-          end
+        # A year string shorter than 4 characters (the sign, if any, counts) is
+        # completed with the 50-threshold rule, matching the C extension.
+        if y_s.length < 4
+          h[:year] = y >= 50 ? y + 1900 : y + 2000
         else
           h[:year] = y
         end

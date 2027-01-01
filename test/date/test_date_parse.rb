@@ -204,6 +204,24 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal([3, 2, 2001], h.values_at(:mday, :mon, :year))
   end
 
+  def test__rfc2822_short_year_completion
+    # The obs-year field completes any year string shorter than 4 characters
+    # (sign included) with the 50-threshold rule: < 50 gets +2000, >= 50 gets
+    # +1900. A 3-digit year is completed too, not given a flat +1900.
+    year = ->(y) { Date._rfc2822("3 Feb #{y} 00:00:00 +0000")[:year] }
+    assert_equal(2000, year['000'])
+    assert_equal(2001, year['001'])
+    assert_equal(2000, year['100'])
+    assert_equal(2899, year['999'])
+    assert_equal(2001, year['01'])
+    assert_equal(1950, year['50'])
+    assert_equal(1990, year['-10'])
+    # Four-or-more characters (sign included) are taken literally.
+    assert_equal(1999, year['1999'])
+    assert_equal(-100, year['-100'])
+    assert_equal(1, year['0001'])
+  end
+
   def test__rfc2822_two_digit_day_fast_path
     # "Dow, DD Mon YYYY HH:MM:SS +ZZZZ" (31 bytes, 2-digit day) fast path.
     h = Date._rfc2822('Sat, 03 Feb 2001 04:05:06 +0700')
