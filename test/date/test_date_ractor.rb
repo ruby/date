@@ -24,4 +24,13 @@ class TestDateParseRactor < Test::Unit::TestCase
     assert_ractor(code(DateTime             ), require: 'date')
     assert_ractor(code(DateTime, share: true), require: 'date')
   end
+
+  def test_jisx0301_ractor
+    # DateTime#jisx0301 reads the private ERA_TABLE constant; its entries must
+    # be shareable so the lookup works inside a Ractor.
+    assert_ractor(<<~'RUBY', require: 'date')
+      s = Ractor.new { DateTime.new(2001, 2, 3, 4, 5, 6).jisx0301 }.value
+      assert_equal('H13.02.03T04:05:06+00:00', s)
+    RUBY
+  end
 end

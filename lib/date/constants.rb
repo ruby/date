@@ -87,12 +87,14 @@ class Date
   GJD_MONTH_OFFSET = [nil, 428, 459, 122, 153, 183, 214, 244, 275, 306, 336, 367, 397].freeze
   private_constant :GJD_MONTH_OFFSET
 
+  # The inner arrays are frozen so the whole table is shareable and the lookup
+  # works inside a Ractor.
   ERA_TABLE = [
-    [2458605, 'R', 2018],  # Reiwa:   2019-05-01
-    [2447535, 'H', 1988],  # Heisei:  1989-01-08
-    [2424875, 'S', 1925],  # Showa:   1926-12-25
-    [2419614, 'T', 1911],  # Taisho:  1912-07-30
-    [2405160, 'M', 1867],  # Meiji:   1873-01-01
+    [2458605, 'R', 2018].freeze,  # Reiwa:   2019-05-01
+    [2447535, 'H', 1988].freeze,  # Heisei:  1989-01-08
+    [2424875, 'S', 1925].freeze,  # Showa:   1926-12-25
+    [2419614, 'T', 1911].freeze,  # Taisho:  1912-07-30
+    [2405160, 'M', 1867].freeze,  # Meiji:   1873-01-01
   ].freeze
   private_constant :ERA_TABLE
 
