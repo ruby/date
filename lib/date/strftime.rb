@@ -40,16 +40,16 @@ class Date
       # place, so it must be mutable (strftime_hms may be a frozen literal).
       return +strftime_hms
     when '%m/%d/%y', '%D', '%x'
-      return "#{PAD2[@month]}/#{PAD2[@day]}/#{PAD2[@year % 100]}"
+      return "#{PAD2[@_month]}/#{PAD2[@_day]}/#{PAD2[@_year % 100]}"
     when '%Y-%m-%dT%H:%M:%S%z'
       return "#{fast_ymd}T#{strftime_hms}#{strftime_zoff}"
     when '%a %b %e %H:%M:%S %Y', '%c'
       return fmt_asctime_str
     when '%A, %B %d, %Y'
-      w = (@jd + 1) % 7
-      y = @year
+      w = (@_jd + 1) % 7
+      y = @_year
       y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
-      return "#{DAYNAMES[w]}, #{MONTHNAMES[@month]} #{PAD2[@day]}, #{y_s}"
+      return "#{DAYNAMES[w]}, #{MONTHNAMES[@_month]} #{PAD2[@_day]}, #{y_s}"
     end
 
     # If the format contains bytes that are invalid in its own encoding, scan
@@ -192,19 +192,19 @@ class Date
 
   # Format "%a %b %e %H:%M:%S %Y" directly (used by %c expansion and asctime)
   def fmt_asctime_str
-    w = (@jd + 1) % 7
-    d = @day
+    w = (@_jd + 1) % 7
+    d = @_day
     d_s = d < 10 ? " #{d}" : d.to_s
-    y = @year
+    y = @_year
     y_s = y >= 1000 ? y.to_s : (y >= 0 ? format('%04d', y) : format('-%04d', -y))
-    "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@month]} #{d_s} #{strftime_hms} #{y_s}"
+    "#{ABBR_DAYNAMES[w]} #{ABBR_MONTHNAMES[@_month]} #{d_s} #{strftime_hms} #{y_s}"
   end
 
   # Inline fast path for common specs with default formatting (no flags/width)
   def fast_spec(spec)
     case spec
     when 'Y'
-      y = @year
+      y = @_year
       check_fmt_year(y)
       if y >= 1000
         y.to_s
@@ -214,11 +214,11 @@ class Date
         format('-%04d', -y)
       end
     when 'm'
-      PAD2[@month]
+      PAD2[@_month]
     when 'd'
-      PAD2[@day]
+      PAD2[@_day]
     when 'e'
-      d = @day
+      d = @_day
       d < 10 ? " #{d}" : d.to_s
     when 'H'
       PAD2[internal_hour]
@@ -227,13 +227,13 @@ class Date
     when 'S'
       PAD2[internal_sec]
     when 'a'
-      ABBR_DAYNAMES[(@jd + 1) % 7]
+      ABBR_DAYNAMES[(@_jd + 1) % 7]
     when 'A'
-      DAYNAMES[(@jd + 1) % 7]
+      DAYNAMES[(@_jd + 1) % 7]
     when 'b', 'h'
-      ABBR_MONTHNAMES[@month]
+      ABBR_MONTHNAMES[@_month]
     when 'B'
-      MONTHNAMES[@month]
+      MONTHNAMES[@_month]
     when 'p'
       internal_hour < 12 ? 'AM' : 'PM'
     when 'P'
@@ -254,17 +254,17 @@ class Date
         yd.to_s
       end
     when 'w'
-      ((@jd + 1) % 7).to_s
+      ((@_jd + 1) % 7).to_s
     when 'u'
       cwday.to_s
     when 'y'
-      PAD2[@year % 100]
+      PAD2[@_year % 100]
     when 'Z'
       zone_str
     when 'z'
       strftime_zoff
     when 's'
-      ((@jd - 2440588) * 86400 - of_seconds + internal_hour * 3600 + internal_min * 60 + internal_sec).to_s
+      ((@_jd - 2440588) * 86400 - of_seconds + internal_hour * 3600 + internal_min * 60 + internal_sec).to_s
     # Composite specs — inline expansion
     when 'c'
       fmt_asctime_str
@@ -273,7 +273,7 @@ class Date
     when 'T', 'X'
       strftime_hms
     when 'D', 'x'
-      "#{PAD2[@month]}/#{PAD2[@day]}/#{PAD2[@year % 100]}"
+      "#{PAD2[@_month]}/#{PAD2[@_day]}/#{PAD2[@_year % 100]}"
     when 'R'
       strftime_hm
     when 'r'
@@ -329,11 +329,11 @@ class Date
       ns = (sec_frac * (10**w)).floor
       ns.to_s.rjust(w, '0')
     when 's'
-      unix = (@jd - 2440588) * 86400 - of_seconds +
+      unix = (@_jd - 2440588) * 86400 - of_seconds +
              internal_hour * 3600 + internal_min * 60 + internal_sec
       pad_num(unix, width || 1, flags, zero: true)
     when 'Q'
-      ms = ((@jd - 2440588) * 86400 - of_seconds +
+      ms = ((@_jd - 2440588) * 86400 - of_seconds +
             internal_hour * 3600 + internal_min * 60 + internal_sec) * 1000 +
            (sec_frac * 1000).floor
       pad_num(ms, width || 1, flags, zero: true)
@@ -502,8 +502,8 @@ class Date
 
   # Fast path helper: format '%Y-%m-%d' without allocation overhead
   def fast_ymd
-    y = @year
-    suffix = MONTH_DAY_SUFFIX[@month][@day]
+    y = @_year
+    suffix = MONTH_DAY_SUFFIX[@_month][@_day]
     if y >= 1000
       y.to_s << suffix
     elsif y >= 0
