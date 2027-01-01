@@ -355,6 +355,10 @@ class TestDateNew < Test::Unit::TestCase
     assert_equal(0, day['+25'])
     assert_equal(0, day['+99'])
     assert_equal(0, day['-99'])
+    # A decimal-hour offset (deprecated in the C extension) is not supported
+    # here; it is ignored, so the offset is 0. See ruby/date#155.
+    assert_equal(0, day['+9.5'])
+    assert_equal(0, day['+23,5'])
   end
 
   def test_new_offset_string_range

@@ -155,6 +155,18 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal(['+24', 86400],     def_off['+24'])
   end
 
+  def test__parse_decimal_hour_offset_is_ignored
+    # A decimal-hour zone offset (e.g. +9.5 or +23,5) is deprecated in the C
+    # extension and dropped in this version: the zone string is kept but the
+    # offset is ignored (nil). See ruby/date#155.
+    assert_equal(['+9.5', nil],
+                 Date._parse('2001-02-03T04:05:06+9.5').values_at(:zone, :offset))
+    assert_equal(['+23,5', nil],
+                 Date._parse('2001-02-03T04:05:06+23,5').values_at(:zone, :offset))
+    assert_equal(['+9.5', nil],
+                 Date._strptime('2001 +9.5', '%Y %z').values_at(:zone, :offset))
+  end
+
   def test__parse_compact_yday_completes_year
     # Oracle (C ext): the compact year-plus-ordinal forms keep the two-digit
     # year completion, including the 7-digit (YYYYDDD) case.

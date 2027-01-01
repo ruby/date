@@ -104,6 +104,20 @@ class TestDateArith < Test::Unit::TestCase
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec])
   end
 
+  def test__plus_minus_reject_fractional_day_for_date
+    # Date designates a whole day, so adding or subtracting a non-integral
+    # number of days raises (a whole-valued Float/Rational is still accepted).
+    # DateTime keeps the fractional day. See ruby/date#155.
+    d = Date.new(2001, 2, 3)
+    assert_raise(Date::Error) { d + 0.5 }
+    assert_raise(Date::Error) { d + Rational(1, 2) }
+    assert_raise(Date::Error) { d - 0.5 }
+    assert_raise(Date::Error) { d - Rational(1, 2) }
+    assert_equal(Date.new(2001, 2, 4), d + 1.0)
+    assert_equal(Date.new(2001, 2, 6), d + Rational(3, 1))
+    assert_equal(Date.new(2001, 2, 2), d - 1.0)
+  end
+
   def test__plus_float_rounds_to_nanosecond
     # Oracle (C ext): adding a Float number of days keeps nanosecond precision,
     # so the whole seconds are exact and the fraction is an exact decimal, not a
