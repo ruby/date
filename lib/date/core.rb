@@ -838,8 +838,6 @@ class Date
   #   Date.new(2001, 2, 3).day_fraction         # => 0
   #
   def day_fraction
-    # Date designates a whole day and has no fractional component, so this is
-    # always 0 (an Integer).
     0
   end
 
