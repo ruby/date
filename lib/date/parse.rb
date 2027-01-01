@@ -1300,9 +1300,7 @@ class Date
       if y
         ys_raw = y.to_s
         if ys_raw.start_with?("'")
-          rest = ys_raw[1..]
-          year_val = rest.to_i
-          comp_flag = s3e_full_year?(rest) ? false : nil
+          year_val, comp_flag = s3e_apostrophe_year(ys_raw[1..])
         else
           # Match digits (with optional leading sign), check for trailing non-digit
           if ys_raw =~ /\A[^-+\d]*([-+]?\d+)/
@@ -1338,12 +1336,10 @@ class Date
           d = old_y
 
           # Re-parse y
-          ys = y.to_s.sub(/(?:st|nd|rd|th)\z/i, '')
-          if ys.start_with?("'")
-            rest = ys[1..]
-            year_val = rest.to_i
-            comp_flag = s3e_full_year?(rest) ? false : nil
-          elsif ys =~ /([-+]?\d+)/
+          y_s = y.to_s
+          if y_s.start_with?("'")
+            year_val, comp_flag = s3e_apostrophe_year(y_s[1..])
+          elsif (ys = y_s.sub(/(?:st|nd|rd|th)\z/i, '')) =~ /([-+]?\d+)/
             num_s = $1
             year_val = num_s.to_i
             comp_flag = s3e_full_year?(num_s) ? false : nil
@@ -1356,12 +1352,9 @@ class Date
         if s3e_year_like?(d)
           old_y = y
           # d becomes year
-          ys = d.sub(/(?:st|nd|rd|th)\z/i, '')
-          if ys.start_with?("'")
-            rest = ys[1..]
-            year_val = rest.to_i
-            comp_flag = s3e_full_year?(rest) ? false : nil
-          elsif ys =~ /([-+]?\d+)/
+          if d.start_with?("'")
+            year_val, comp_flag = s3e_apostrophe_year(d[1..])
+          elsif (ys = d.sub(/(?:st|nd|rd|th)\z/i, '')) =~ /([-+]?\d+)/
             num_s = $1
             year_val = num_s.to_i
             comp_flag = s3e_full_year?(num_s) ? false : nil
@@ -1399,8 +1392,7 @@ class Date
     # Helper: parse a string as a year value, returning [year_val, comp_flag] or nil
     def s3eparse_year(s)
       if s.start_with?("'")
-        rest = s[1..]
-        [rest.to_i, s3e_full_year?(rest) ? false : nil]
+        s3e_apostrophe_year(s[1..])
       elsif s =~ /\A[^-+\d]*([-+]?\d+)/
         num_s = $1
         cf = s3e_full_year?(num_s) ? false : nil
@@ -1420,6 +1412,18 @@ class Date
     # year, i.e. signed or with more than two digits? Determines the _comp flag.
     def s3e_full_year?(num_s)
       num_s.start_with?('-') || num_s.start_with?('+') || num_s.sub(/\A[-+]/, '').length > 2
+    end
+
+    # Helper: interpret the text after a year's leading apostrophe, returning
+    # [year_val, comp_flag]. Only the leading sign and digits count (like the C
+    # extension's digit_span), so an ordinal suffix such as "rd" does not inflate
+    # the digit length that decides century completion. A signed year, or one
+    # with more than two digits, is explicit and is not completed.
+    def s3e_apostrophe_year(rest)
+      num_s = rest[/\A[-+]?\d+/] || ''
+      signed = num_s.start_with?('-', '+')
+      ndigits = signed ? num_s.length - 1 : num_s.length
+      [num_s.to_i, (signed || ndigits > 2) ? false : nil]
     end
 
     # ------------------------------------------------------------------
