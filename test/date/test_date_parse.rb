@@ -738,6 +738,13 @@ class TestDateParse < Test::Unit::TestCase
     # length that decides completion: only the leading digits matter, as the C
     # extension's digit_span does. So "'03rd" is a two-digit year and completes
     # to 2003, while a genuine three-digit "'099" stays 99.
+    #
+    # This covers only the digit-count completion rule, not full C-extension
+    # parity for the apostrophe + ordinal combination. The C extension treats
+    # the ordinal-suffixed token as the day, so "14 Feb '03rd" is 2014-02-03
+    # there, whereas this implementation reads "14" as the day and gives
+    # 2003-02-14. That input is pathological and is left as a known deviation;
+    # the cases below are chosen so the two agree.
     yr = ->(s, comp) { Date._parse(s, comp)[:year] }
     assert_equal(2003, yr["3 Feb '03rd", true])
     assert_equal(2003, yr["3 Feb '3rd", true])
