@@ -161,10 +161,14 @@ class Date
           next
         end
 
+        # Any non-whitespace format directive (a literal or a % spec, including
+        # %n/%t which consume optional whitespace) cannot be reached once the
+        # input is exhausted.
+        throw(:sp_fail) if str_sc.eos?
+
         # Non-% literal: must match exactly
         unless fmt_sc.check(/%/)
           fc = fmt_sc.getch
-          throw(:sp_fail) if str_sc.eos?
           throw(:sp_fail) if str_sc.getch != fc
           next
         end

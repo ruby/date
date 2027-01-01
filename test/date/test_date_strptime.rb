@@ -99,6 +99,28 @@ class TestDateStrptime < Test::Unit::TestCase
     assert_raise(TypeError) { Date._strptime(false, '%F') }
   end
 
+  def test__strptime_trailing_whitespace_directive_requires_input
+    # %n and %t consume optional whitespace, but a format directive cannot be
+    # reached once the input is exhausted: the C extension fails on any
+    # remaining non-whitespace format position when the string is used up.
+    assert_nil(Date._strptime('2001-02-03', '%F%n'))
+    assert_nil(Date._strptime('2001-02-03', '%F%t'))
+    assert_nil(Date._strptime('2001-02-03', '%F %n'))
+    assert_nil(Date._strptime('2001-02-03', '%F%n%n'))
+    assert_nil(Date._strptime('2001-02-03', '%F%t%n'))
+    assert_raise(Date::Error) { Date.strptime('2001-02-03', '%F%n') }
+    assert_raise(Date::Error) { Date.strptime('2001-02-03', '%F%t') }
+    # A trailing literal space in the format, by contrast, matches zero-or-more
+    # whitespace and still succeeds at end of input.
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._strptime('2001-02-03', '%F '))
+    # When whitespace does remain in the input, %n/%t consume it and succeed.
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._strptime("2001-02-03\n", '%F%n'))
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._strptime('2001-02-03 ', '%F%n'))
+    # %n/%t in the middle still work when input remains after them.
+    assert_equal({year: 2001, mon: 2}, Date._strptime('2001 02', '%Y%n%m'))
+    assert_nil(Date._strptime('200102', '%Y%n%m'))
+  end
+
   def test__strptime_cwday_without_week
     # A %u (ISO weekday) with no week number cannot form a date, so it is
     # invalid -- like %a/%w, it must not silently default to civil (year only).
