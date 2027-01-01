@@ -785,18 +785,9 @@ class DateTime < Date
     end
 
     # :nodoc:
-    # The C extension's DateTime.allocate yields a usable zero datetime
-    # (-4712-01-01T00:00:00+00:00) rather than an object with unset fields.
-    # Mirror that; the internal factories call _basic_allocate to stay fast.
-    def allocate
-      obj = _basic_allocate
-      obj.__send__(:_init_datetime, 0, 0, 0, 0, 0, 0, Date::ITALY)
-      obj
-    end
-
     def _new_dt_from_jd_time(jd, h, m, s, sf, of, sg)
       jd, h, m, s = _normalize_hms(jd, h, m, s)
-      obj = _basic_allocate
+      obj = allocate
       obj.__send__(:_init_datetime, jd, h, m, s, sf, of, sg)
       obj
     end
@@ -852,7 +843,7 @@ class DateTime < Date
     # time fields (a fraction cascades into the next smaller unit) and build.
     def _build_dt_folded(jd_i, date_frac, hour, minute, second, of_sec, start, any_float, hms_given)
       jd, h, m, s, sf = _fold_time_fields(jd_i, date_frac, hour, minute, second, any_float, hms_given)
-      obj = _basic_allocate
+      obj = allocate
       obj.__send__(:_init_datetime, jd, h, m, s, sf, of_sec, start)
       obj
     end

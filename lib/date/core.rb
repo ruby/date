@@ -19,27 +19,11 @@ class Date
     # construction, matching the C extension. +year+/+month+/+day+ are cached
     # when the caller already knows them, and left nil to be computed lazily.
     def new_from_jd(jd, sg, year = nil, month = nil, day = nil)
-      obj = _basic_allocate
+      obj = allocate
       obj.__send__(:init_from_jd, jd, sg, year, month, day)
       obj
     end
     private :new_from_jd
-
-    # The built-in allocator, retained under a private name so the internal
-    # factories can create an instance without paying for the default-field
-    # initialization that the overridden, public Date.allocate performs.
-    alias_method :_basic_allocate, :allocate
-    private :_basic_allocate
-
-    # The C extension's Date.allocate returns a usable zero date (Julian Day 0,
-    # i.e. -4712-01-01, with the ITALY start) rather than an object with unset
-    # fields. Mirror that so Date.allocate can be used on its own; the internal
-    # factories call _basic_allocate instead to stay on the fast path.
-    def allocate
-      obj = _basic_allocate
-      obj.__send__(:init_from_jd, 0, ITALY)
-      obj
-    end
 
     # call-seq:
     #   Date.new(year = -4712, month = 1, mday = 1, start = Date::ITALY) -> date
@@ -330,7 +314,7 @@ class Date
     # :nodoc:
     def _load(s)
       a = Marshal.load(s)
-      obj = _basic_allocate
+      obj = allocate
       obj.marshal_load(a)
       obj
     end
@@ -903,7 +887,7 @@ class Date
   # See argument {start}[rdoc-ref:language/calendars.rdoc@Argument+start].
   #
   def new_start(start = ITALY)
-    obj = self.class.__send__(:_basic_allocate)
+    obj = self.class.allocate
     obj.instance_variable_set(:@jd, @jd)
     # Store the cutover as a Float so #start/#hash/marshal stay consistent
     # (see #initialize). An invalid start is ignored (see Date.validate_start);
@@ -1396,7 +1380,7 @@ class Date
       if step > 0
         jd = @jd
         while jd <= limit_jd
-          obj = Date.__send__(:_basic_allocate)
+          obj = Date.allocate
           obj.instance_variable_set(:@jd, jd)
           obj.instance_variable_set(:@start, sg)
           yield obj
@@ -1405,7 +1389,7 @@ class Date
       else
         jd = @jd
         while jd >= limit_jd
-          obj = Date.__send__(:_basic_allocate)
+          obj = Date.allocate
           obj.instance_variable_set(:@jd, jd)
           obj.instance_variable_set(:@start, sg)
           yield obj
@@ -1444,7 +1428,7 @@ class Date
       max_jd = max.jd
       sg = @start
       while jd <= max_jd
-        obj = Date.__send__(:_basic_allocate)
+        obj = Date.allocate
         obj.instance_variable_set(:@jd, jd)
         obj.instance_variable_set(:@start, sg)
         yield obj
@@ -1466,7 +1450,7 @@ class Date
       min_jd = min.jd
       sg = @start
       while jd >= min_jd
-        obj = Date.__send__(:_basic_allocate)
+        obj = Date.allocate
         obj.instance_variable_set(:@jd, jd)
         obj.instance_variable_set(:@start, sg)
         yield obj
