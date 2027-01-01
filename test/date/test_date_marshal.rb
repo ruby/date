@@ -4,6 +4,15 @@ require 'date'
 
 class TestDateMarshal < Test::Unit::TestCase
 
+  # Named so Marshal can dump them (an anonymous class cannot be marshalled).
+  class TagDate < Date
+    attr_accessor :tag
+  end
+
+  class TagDateTime < DateTime
+    attr_accessor :tag, :note
+  end
+
   def test_marshal
     d = Date.new
     m = Marshal.dump(d)
@@ -83,6 +92,34 @@ class TestDateMarshal < Test::Unit::TestCase
     # dump round-trips through the C extension.
     c_bytes = "\x04\bU:\tDate[\vi\xFAi\x04\xF4)#\ni\x00i\x00i\x00f\f2299161".b
     assert_equal(c_bytes, Marshal.dump(Date.new(-123456, 7, 8)))
+  end
+
+  def test_marshal_preserves_subclass_ivars
+    # The C extension keeps a Date's state off-object, so a subclass's own
+    # instance variables are generic ivars it copies through Marshal in both
+    # directions. Match that: extra ivars must survive a dump/load round trip
+    # (verified against the C extension 3.7.1, which returns "hello"/"x"/"y").
+    d = TagDate.new(2001, 2, 3)
+    d.tag = "hello"
+    d2 = Marshal.load(Marshal.dump(d))
+    assert_equal("hello", d2.tag)
+    assert_equal(d, d2)
+    assert_instance_of(TagDate, d2)
+
+    t = TagDateTime.new(2001, 2, 3, 4, 5, 6, '+09:00')
+    t.tag = "x"
+    t.note = "y"
+    t2 = Marshal.load(Marshal.dump(t))
+    assert_equal("x", t2.tag)
+    assert_equal("y", t2.note)
+    assert_equal(t, t2)
+    assert_equal(t.offset, t2.offset)
+
+    # A subclass instance with no extra ivars still round-trips.
+    e = TagDate.new(2001, 2, 3)
+    e2 = Marshal.load(Marshal.dump(e))
+    assert_nil(e2.tag)
+    assert_equal(e, e2)
   end
 
   def test_marshal_load_old_format_offset

@@ -1521,6 +1521,13 @@ class Date
   # Serialization
   # ---------------------------------------------------------------------------
 
+  # Instance variables holding this implementation's own state. The C extension
+  # keeps a Date's state off-object, so any other ivar on the object is a
+  # subclass's and is a generic ivar it copies through Marshal; mirror that by
+  # carrying every ivar except these through marshal_dump/marshal_load.
+  DATE_IVARS = %i[@jd @start @year @month @day].freeze
+  private_constant :DATE_IVARS
+
   # :nodoc:
   def marshal_dump
     # 6-element format: [nth, jd, df, sf, of, sg]. A Date has no day fraction,
@@ -1528,7 +1535,29 @@ class Date
     # remainder within one period, like the C extension, so the stored jd stays
     # in range and the dump loads back through the C extension.
     nth, jd = @jd.divmod(CM_PERIOD)
-    [nth, jd, 0, 0, 0, @start]
+    array = [nth, jd, 0, 0, 0, @start]
+    marshal_dump_extra_ivars(array)
+    array
+  end
+
+  # Copy a subclass's own ivars onto the dumped array, like the C extension's
+  # rb_copy_generic_ivar, so they survive Marshal.
+  private def marshal_dump_extra_ivars(array)
+    (instance_variables - marshal_own_ivars).each do |name|
+      array.instance_variable_set(name, instance_variable_get(name))
+    end
+  end
+
+  # Restore the subclass ivars the dumped array carried.
+  private def marshal_load_extra_ivars(array)
+    array.instance_variables.each do |name|
+      instance_variable_set(name, array.instance_variable_get(name))
+    end
+  end
+
+  # The implementation's own ivars, overridden in DateTime for its extra state.
+  private def marshal_own_ivars
+    DATE_IVARS
   end
 
   # :nodoc:
@@ -1554,6 +1583,7 @@ class Date
     else
       raise TypeError, "invalid marshal data"
     end
+    marshal_load_extra_ivars(array)
     self
   end
 

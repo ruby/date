@@ -521,7 +521,19 @@ class DateTime < Date
     # Split the UTC jd into whole periods (nth) plus the within-period remainder,
     # like the C extension, so the dump loads back through the C extension.
     nth, jd = (@jd + jd_carry).divmod(CM_PERIOD)
-    [nth, jd, df, sf, @of, @start]
+    array = [nth, jd, df, sf, @of, @start]
+    marshal_dump_extra_ivars(array)
+    array
+  end
+
+  # DateTime keeps more state of its own than Date; exclude all of it so only a
+  # subclass's ivars travel through Marshal.
+  DATETIME_IVARS = %i[@jd @start @year @month @day
+                      @day_fraction @hour @min @sec @sec_fraction @of].freeze
+  private_constant :DATETIME_IVARS
+
+  private def marshal_own_ivars
+    DATETIME_IVARS
   end
 
   # :nodoc:
@@ -571,6 +583,7 @@ class DateTime < Date
     else
       raise TypeError, "invalid marshal data"
     end
+    marshal_load_extra_ivars(array)
     self
   end
 
