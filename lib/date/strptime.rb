@@ -229,11 +229,11 @@ class Date
           hash[:mon] = mon_i
 
         when 'C'
+          # %C reads unsigned digits only (no leading sign), unlike %Y/%G.
           num_next = !fmt_sc.eos? && fmt_sc.check(SP_NUM_CHECK)
-          sign = sp_scan_sign(str_sc)
           s = str_sc.scan(num_next ? SP_DIGITS_2 : SP_DIGITS_MAX)
           throw(:sp_fail) unless s
-          hash[:_cent] = sign * s.to_i
+          hash[:_cent] = s.to_i
 
         when 'c'
           str_sc.pos = sp_run(str, str_sc.pos, '%a %b %e %H:%M:%S %Y', hash)

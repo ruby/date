@@ -121,6 +121,17 @@ class TestDateStrptime < Test::Unit::TestCase
     assert_nil(Date._strptime('200102', '%Y%n%m'))
   end
 
+  def test__strptime_cent_rejects_sign
+    # %C reads unsigned digits only (no leading sign), unlike %Y/%G. A signed
+    # value does not match, so the whole parse fails (matches the C extension).
+    assert_nil(Date._strptime('-1', '%C'))
+    assert_nil(Date._strptime('-01 23', '%C %y'))
+    assert_nil(Date._strptime('+20', '%C'))
+    # An unsigned century still works.
+    assert_equal({}, Date._strptime('20', '%C'))
+    assert_equal({year: 2023}, Date._strptime('20 23', '%C %y'))
+  end
+
   def test__strptime_cwday_without_week
     # A %u (ISO weekday) with no week number cannot form a date, so it is
     # invalid -- like %a/%w, it must not silently default to civil (year only).
