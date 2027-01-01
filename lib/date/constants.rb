@@ -303,7 +303,9 @@ class Date
   private_constant :STRPTIME_ZONE_PAT
 
   # Priority table for completing partial date fragments (same order as C)
-  COMPLETE_FRAGS_TAB = [
+  # Deep-frozen (nested arrays included) so the table is shareable and fragment
+  # completion works inside a Ractor.
+  COMPLETE_FRAGS_TAB = Ractor.make_shareable([
     [:time,       [:hour, :min, :sec]],
     [nil,         [:jd]],
     [:ordinal,    [:year, :yday, :hour, :min, :sec]],
@@ -315,6 +317,6 @@ class Date
     [nil,         [:cwyear, :cweek, :wday, :hour, :min, :sec]],
     [nil,         [:year, :wnum0, :cwday, :hour, :min, :sec]],
     [nil,         [:year, :wnum1, :cwday, :hour, :min, :sec]],
-  ].freeze
+  ])
   private_constant :COMPLETE_FRAGS_TAB
 end
