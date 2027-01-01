@@ -518,7 +518,10 @@ class DateTime < Date
     jd_carry, df = (@hour * 3600 + @min * 60 + @sec - @of).divmod(86400)
     sf = @sec_fraction * 1_000_000_000
     sf = sf.numerator if sf.denominator == 1
-    [0, @jd + jd_carry, df, sf, @of, @start]
+    # Split the UTC jd into whole periods (nth) plus the within-period remainder,
+    # like the C extension, so the dump loads back through the C extension.
+    nth, jd = (@jd + jd_carry).divmod(CM_PERIOD)
+    [nth, jd, df, sf, @of, @start]
   end
 
   # :nodoc:

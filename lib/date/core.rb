@@ -1524,8 +1524,11 @@ class Date
   # :nodoc:
   def marshal_dump
     # 6-element format: [nth, jd, df, sf, of, sg]. A Date has no day fraction,
-    # so df and sf are always 0.
-    [0, @jd, 0, 0, 0, @start]
+    # so df and sf are always 0. Split jd into whole periods (nth) plus the
+    # remainder within one period, like the C extension, so the stored jd stays
+    # in range and the dump loads back through the C extension.
+    nth, jd = @jd.divmod(CM_PERIOD)
+    [nth, jd, 0, 0, 0, @start]
   end
 
   # :nodoc:
