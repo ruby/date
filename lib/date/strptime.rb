@@ -32,7 +32,7 @@ class Date
       hash = {}
       si = catch(:sp_fail) { sp_run(string, 0, format, hash) }
       return nil unless si
-      hash[:leftover] = string[si..] if si < string.length
+      hash[:leftover] = string.byteslice(si..) if si < string.bytesize
       if (cent = hash.delete(:_cent))
         hash[:year]   = hash[:year]   + cent * 100 if hash.key?(:year)
         hash[:cwyear] = hash[:cwyear] + cent * 100 if hash.key?(:cwyear)
@@ -445,12 +445,15 @@ class Date
     # Parse zone from string at position si; update hash[:zone] and hash[:offset].
     # Returns new si on success; throws :sp_fail on failure.
     def sp_zone(str, si, slen, hash)
-      m = STRPTIME_ZONE_PAT.match(str[si..])
+      # si is a byte offset (StringScanner#pos), so slice and advance by bytes;
+      # a multibyte literal earlier in the format would otherwise misalign the
+      # match and the returned position.
+      m = STRPTIME_ZONE_PAT.match(str.byteslice(si..))
       throw(:sp_fail) unless m
       zone_str = m[1]
       hash[:zone]   = zone_str
       hash[:offset] = sp_zone_to_diff(zone_str)
-      si + m[0].length
+      si + m[0].bytesize
     end
 
     # Measure a trailing +word+ within the first +len+ characters of +str+,

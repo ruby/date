@@ -79,6 +79,21 @@ class TestDateStrptime < Test::Unit::TestCase
     assert_nil(Date._strptime('2001 +99:99', '%Y %z')[:offset])
   end
 
+  def test__strptime_multibyte_literal_before_zone_and_leftover
+    # Multibyte literal characters in the format (e.g. a Japanese date) shift the
+    # byte position past the character position. %z, %Z and the leftover must be
+    # taken by byte offset, matching the C extension; otherwise the zone is
+    # missed or garbled and the leftover is dropped.
+    assert_equal({ year: 2001, mon: 2, mday: 3, zone: '+0900', offset: 32400 },
+                 Date._strptime('2001年02月03日 +0900', '%Y年%m月%d日 %z'))
+    assert_equal('2001-02-03T00:00:00+09:00',
+                 DateTime.strptime('2001年02月03日 +0900', '%Y年%m月%d日 %z').to_s)
+    assert_equal({ year: 2001, zone: 'JST', offset: 32400 },
+                 Date._strptime('2001年 JST', '%Y年 %Z'))
+    assert_equal({ year: 2001, mon: 2, mday: 3, leftover: 'X' },
+                 Date._strptime('2001年02月03日X', '%Y年%m月%d日'))
+  end
+
   def test__strptime_meridian_failure_and_invalid_ymd
     assert_nil(Date._strptime('zz', '%p'))               # not AM/PM
     assert_raise(Date::Error) { Date.strptime('2001-13-45', '%F') }  # bad m/d
