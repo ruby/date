@@ -716,6 +716,23 @@ class TestDateParse < Test::Unit::TestCase
     assert_equal([2003, 14, 10], Date._parse('3/14/10').values_at(:year, :mon, :mday))
   end
 
+  def test__parse_apostrophe_year_completion
+    # An apostrophe marks a field as a year, but century completion still
+    # depends on the digit count after the apostrophe: more than two digits (or
+    # a sign) is an explicit year and is not completed, matching the C
+    # extension. So "'099" stays 99 even with comp, while "'99" becomes 1999.
+    yr = ->(s, comp) { Date._parse(s, comp)[:year] }
+    assert_equal(99,   yr["2/5/'099", true])
+    assert_equal(99,   yr["2/5/'0099", true])
+    assert_equal(99,   yr["2/5/'099", false])
+    assert_equal(-99,  yr["2/5/'-099", true])
+    assert_equal(123,  yr["2/5/'123", true])
+    # Two or fewer digits are still completed when comp is on.
+    assert_equal(1999, yr["2/5/'99", true])
+    assert_equal(2009, yr["2/5/'9", true])
+    assert_equal(99,   yr["2/5/'99", false])
+  end
+
   def test__parse__2
     h = Date._parse('22:45:59.5')
     assert_equal([22, 45, 59, 5.to_r/10**1], h.values_at(:hour, :min, :sec, :sec_fraction))

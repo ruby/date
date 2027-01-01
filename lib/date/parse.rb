@@ -1298,8 +1298,9 @@ class Date
       if y
         ys_raw = y.to_s
         if ys_raw.start_with?("'")
-          year_val = ys_raw[1..].to_i
-          comp_flag = true
+          rest = ys_raw[1..]
+          year_val = rest.to_i
+          comp_flag = s3e_full_year?(rest) ? false : nil
         else
           # Match digits (with optional leading sign), check for trailing non-digit
           if ys_raw =~ /\A[^-+\d]*([-+]?\d+)/
@@ -1337,8 +1338,9 @@ class Date
           # Re-parse y
           ys = y.to_s.sub(/(?:st|nd|rd|th)\z/i, '')
           if ys.start_with?("'")
-            year_val = ys[1..].to_i
-            comp_flag = true
+            rest = ys[1..]
+            year_val = rest.to_i
+            comp_flag = s3e_full_year?(rest) ? false : nil
           elsif ys =~ /([-+]?\d+)/
             num_s = $1
             year_val = num_s.to_i
@@ -1354,8 +1356,9 @@ class Date
           # d becomes year
           ys = d.sub(/(?:st|nd|rd|th)\z/i, '')
           if ys.start_with?("'")
-            year_val = ys[1..].to_i
-            comp_flag = true
+            rest = ys[1..]
+            year_val = rest.to_i
+            comp_flag = s3e_full_year?(rest) ? false : nil
           elsif ys =~ /([-+]?\d+)/
             num_s = $1
             year_val = num_s.to_i
@@ -1394,7 +1397,8 @@ class Date
     # Helper: parse a string as a year value, returning [year_val, comp_flag] or nil
     def s3eparse_year(s)
       if s.start_with?("'")
-        [s[1..].to_i, true]
+        rest = s[1..]
+        [rest.to_i, s3e_full_year?(rest) ? false : nil]
       elsif s =~ /\A[^-+\d]*([-+]?\d+)/
         num_s = $1
         cf = s3e_full_year?(num_s) ? false : nil
