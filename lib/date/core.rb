@@ -854,7 +854,13 @@ class Date
   def leap?
     internal_civil
     if @jd < @start  # julian?
-      @year % 4 == 0
+      # The date is in the Julian part, but the calendar reform may fall between
+      # January and March of this year, so February's length is not simply the
+      # Julian rule. Ask whether the day before March 1 (under this date's own
+      # start) is the 29th, which is how the C extension decides.
+      jd_mar1 = self.class.__send__(:civil_to_jd, @year, 3, 1, @start)
+      _, _, last_feb_day = self.class.__send__(:jd_to_civil, jd_mar1 - 1, @start)
+      last_feb_day == 29
     else
       (@year % 4 == 0 && @year % 100 != 0) || @year % 400 == 0
     end

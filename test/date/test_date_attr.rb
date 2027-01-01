@@ -74,6 +74,26 @@ class TestDateAttr < Test::Unit::TestCase
     assert_equal(1.to_r/2, d.sec_fraction)
   end
 
+  def test__leap_predicate_with_reform_straddling_the_year
+    # When the date falls in the Julian part but March 1 of that year falls in
+    # the Gregorian part (the reform point sits between January and March),
+    # leap? must report whether February actually has 29 days under the date's
+    # own calendar reform, not the plain Julian "year % 4 == 0".
+    #
+    # 1900 is a Julian leap year but a Gregorian common year. With a start value
+    # placing Jan 3 in the Julian part and Mar 1 in the Gregorian part, February
+    # has 28 days, so leap? is false (matches the C extension).
+    assert_equal(false, Date.new(1900, 1, 3, 2415055).leap?)
+    assert_equal(true,  Date.new(1900, 1, 3, 2415055).julian?)
+
+    # A whole-Julian 1900 (no reform) keeps the Julian answer.
+    assert_equal(true, Date.new(1900, 1, 3, Date::JULIAN).leap?)
+
+    # A plain Julian date well before any reform is unaffected.
+    assert_equal(true,  Date.new(1500, 1, 3).leap?)
+    assert_equal(true,  Date.new(1000, 1, 3).leap?)
+  end
+
   def test__wday_predicate
     d = Date.new(2005, 10, 23)
     assert_equal(true, d.sunday?)
