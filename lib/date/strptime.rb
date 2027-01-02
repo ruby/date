@@ -557,6 +557,14 @@ class Date
       seconds = hash.delete(:seconds)
       return hash unless seconds
 
+      fr = hash[:sec_fraction]
+      if fr && Integer === seconds
+        # "%s.%N": the fraction takes the sign of the seconds, as in
+        # Time.strptime. A fractional :seconds (from %Q) carries its own
+        # fraction, so it is left untouched.
+        seconds = seconds < 0 ? seconds - fr : seconds + fr
+      end
+
       offset  = hash[:offset] || 0
       seconds = seconds + offset if offset != 0
 

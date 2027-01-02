@@ -60,6 +60,15 @@ class Date
     result = +''.encode(fmt.encoding)
     sc = StringScanner.new(fmt)
 
+    # The C extension's date_strftime_alloc() keeps doubling a 1024-byte output
+    # buffer and gives up with ERANGE once the size reaches 1024 times the
+    # format's byte length without the output fitting. The effective cap is
+    # therefore 1024 times the smallest power of two that is at least the format
+    # length. A directive whose padding would push the output past that cap
+    # (e.g. "%2147483647c", or enough wide "%...Y" fields in a row) raises, while
+    # a wide "%N" still fits as long as the format is padded to make room.
+    max_size = 1024 * (1 << (fmt.bytesize - 1).bit_length)
+
     until sc.eos?
       # Batch collect literal (non-%) characters
       if (lit = sc.scan(/[^%]+/))
@@ -109,7 +118,7 @@ class Date
 
       # Parse width
       width = sc.scan(/\d+/)&.to_i
-      raise Errno::ERANGE, "strftime" if width && width > STRFTIME_MAX_WIDTH
+      raise Errno::ERANGE, "strftime" if width && result.bytesize + width > max_size
 
       # Flags must precede the width. A flag appearing after the width makes
       # the spec invalid, so emit what was scanned so far verbatim (as the C
@@ -186,6 +195,13 @@ class Date
         result << '%' << fmt.byteslice(spec_start...sc.pos)
       end
     end
+
+    # The per-directive width check above bounds any single padding, but output
+    # without an explicit width (e.g. a trailing "%Y") can still carry the total
+    # past the buffer. The C buffer needs room for a terminating NUL, so the
+    # output must stay strictly below the cap; the growth is monotonic, so one
+    # check here is equivalent to checking after every directive.
+    raise Errno::ERANGE, "strftime" if result.bytesize >= max_size
 
     result
   end

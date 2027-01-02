@@ -250,10 +250,12 @@ class TestDateStrftime < Test::Unit::TestCase
   end
 
   def test_strftime_v_negative_year
-    # %v formats the year with %Y (sign plus at least four digits), matching
-    # the C extension, not a width-4 %4Y.
-    assert_equal(' 9-JAN--0005', Date.new(-5, 1, 9).strftime('%v'))
-    assert_equal(' 9-JAN--0012', Date.new(-12, 1, 9).strftime('%v'))
+    # %v formats the year with %4Y (like Time#strftime): the sign counts toward
+    # the width of four, and the digits are zero-padded to fill it. Small
+    # magnitudes therefore keep the padding (e.g. -5 => "-005"), which the wider
+    # years in test_strftime__gnuext do not exercise.
+    assert_equal(' 9-JAN--005', Date.new(-5, 1, 9).strftime('%v'))
+    assert_equal(' 9-JAN--012', Date.new(-12, 1, 9).strftime('%v'))
     assert_equal(' 9-JAN-0005', Date.new(5, 1, 9).strftime('%v'))
   end
 

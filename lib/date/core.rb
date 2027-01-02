@@ -1544,29 +1544,76 @@ class Date
 
   # :nodoc:
   def marshal_load(array)
+    raise TypeError, "expected an array" unless array.is_a?(Array)
     case array.length
     when 2
       # Format 1.4/1.6: [jd_like, sg_or_bool]
       jd_like, sg_or_bool = array
+      marshal_check_old_ajd(jd_like)
       sg = sg_or_bool == true ? GREGORIAN : (sg_or_bool == false ? JULIAN : sg_or_bool.to_f)
       init_from_jd(jd_like.to_i, sg)
     when 3
       # Format 1.8: [ajd, of, sg]. A Date has no fraction, so take the whole day.
-      ajd, _of, sg = array
+      ajd, of, sg = array
+      marshal_check_old_ajd(ajd)
+      marshal_check_old_offset(of)
+      marshal_check_old_start(sg)
       sg = normalize_start(sg)
       init_from_jd((ajd + 0.5r).floor, sg)
     when 6
       # Current format: [nth, jd, df, sf, of, sg]; a Date ignores df/sf.
       # The C extension's jd is within one period; add back the whole periods
       # counted by nth (our own dumps use nth = 0, so this is then a no-op).
-      nth, jd, _df, _sf, _of, sg = array
+      nth, jd, df, sf, of, sg = array
+      marshal_check_6(nth, jd, df, sf, of, sg)
       jd += nth * CM_PERIOD unless nth == 0
       init_from_jd(jd, normalize_start(sg))
     else
-      raise TypeError, "invalid marshal data"
+      raise TypeError, "invalid size"
     end
     marshal_load_extra_ivars(array)
     self
+  end
+
+  # Validate the elements of a marshalled array the way the C extension does:
+  # a type mismatch raises TypeError, an out-of-range value raises Date::Error.
+  private def marshal_check_old_ajd(ajd)
+    unless Integer === ajd || Rational === ajd || Float === ajd
+      raise TypeError, "invalid ajd (expected an Integer, Rational or Float)"
+    end
+  end
+
+  private def marshal_check_old_offset(of)
+    unless Integer === of || Rational === of || Float === of
+      raise TypeError, "invalid offset (expected an Integer, Rational or Float)"
+    end
+  end
+
+  private def marshal_check_old_start(sg)
+    unless Integer === sg || Rational === sg || Float === sg || Infinity === sg
+      raise TypeError, "invalid start (expected a Numeric)"
+    end
+  end
+
+  private def marshal_check_6(nth, jd, df, sf, of, sg)
+    raise TypeError, "invalid nth (expected an Integer)" unless Integer === nth
+    raise Date::Error, "invalid jd" unless Integer === jd && jd >= -1 && jd <= CM_PERIOD + 38
+    raise Date::Error, "invalid day fraction" unless Integer === df && df >= 0 && df < 86400
+    unless Integer === sf || Rational === sf
+      raise TypeError, "invalid second fraction (expected an Integer or Rational)"
+    end
+    raise Date::Error, "invalid second fraction" if sf < 0 || sf >= 1_000_000_000
+    raise Date::Error, "invalid offset" unless Integer === of && of >= -86400 && of <= 86400
+    raise Date::Error, "invalid start" unless marshal_valid_start?(sg)
+  end
+
+  private def marshal_valid_start?(sg)
+    return true if Infinity === sg
+    return false unless Integer === sg || Rational === sg || Float === sg
+    f = sg.to_f
+    return false if f.nan?
+    return true if f.infinite?
+    f >= VALID_START_MIN && f <= VALID_START_MAX
   end
 
   #  call-seq:
@@ -1848,6 +1895,15 @@ class Date
       raise ArgumentError, "cannot load complex into simple"
     end
     super
+    # Object#initialize_copy (called via super) performs the frozen/class
+    # checks but does not copy instance variables when invoked directly (the
+    # VM copies them only for #dup / #clone). The C extension's
+    # d_lite_initialize_copy always copies the internal data, so copy every
+    # instance variable here to match a direct #initialize_copy call.
+    other.instance_variables.each do |v|
+      instance_variable_set(v, other.instance_variable_get(v))
+    end
+    self
   end
 
   # ---------------------------------------------------------------------------

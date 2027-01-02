@@ -538,13 +538,18 @@ class DateTime < Date
 
   # :nodoc:
   def marshal_load(array)
+    raise TypeError, "expected an array" unless array.is_a?(Array)
     case array.length
     when 2
       jd_like, sg_or_bool = array
+      marshal_check_old_ajd(jd_like)
       sg = sg_or_bool == true ? ITALY : (sg_or_bool == false ? JULIAN : sg_or_bool.to_f)
       _init_datetime(jd_like.to_i, 0, 0, 0, 0r, 0, sg)
     when 3
       ajd, of_r, sg = array
+      marshal_check_old_ajd(ajd)
+      marshal_check_old_offset(of_r)
+      marshal_check_old_start(sg)
       sg = normalize_start(sg)
       # Old marshal format stores the offset as a day fraction. Match the C
       # extension: round it to whole seconds (warning if a sub-second fraction
@@ -568,6 +573,7 @@ class DateTime < Date
       _init_datetime(jd, h, m, s_i, s_f, of_sec, sg)
     when 6
       nth, jd, df, sf, of, sg = array
+      marshal_check_6(nth, jd, df, sf, of, sg)
       sg = normalize_start(sg)
       # The C extension's jd is within one period; add back the whole periods
       # counted by nth (our own dumps use nth = 0, so this is then a no-op).
