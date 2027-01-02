@@ -23,8 +23,8 @@ class TestSH < Test::Unit::TestCase
 
     d = Date.new(2001, 2, 3)
     assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
-    d = assert_deprecated_warn(/fractional day/) { Date.new(2001, 2, Rational('3.5')) }
-    assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
+    # Date no longer supports a fractional day (only DateTime does).
+    assert_raise(Date::Error) { Date.new(2001, 2, Rational('3.5')) }
     d = Date.new(2001,2, 3, Date::JULIAN)
     assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
     d = Date.new(2001,2, 3, Date::GREGORIAN)
@@ -187,33 +187,53 @@ class TestSH < Test::Unit::TestCase
   end
 
   def test_fractional
+    # Date designates a whole day: a whole-valued jd (Integer, or Float/Rational
+    # with no fraction) is accepted; a fractional jd raises Date::Error.
     d = Date.jd(2451944.0)
     assert_equal(2451944, d.jd)
     d = Date.jd(Rational(2451944))
     assert_equal(2451944, d.jd)
-    d = assert_deprecated_warn(/fractional day/) { Date.jd(2451944.5) }
-    assert_equal(2451944, d.jd)
-    d = assert_deprecated_warn(/fractional day/) { Date.jd(Rational('2451944.5')) }
-    assert_equal(2451944, d.jd)
+    assert_raise(Date::Error) { Date.jd(2451944.5) }
+    assert_raise(Date::Error) { Date.jd(Rational('2451944.5')) }
 
     d = Date.civil(2001, 2, 3.0)
     assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
     d = Date.civil(2001, 2, Rational(3))
     assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
-    d = assert_deprecated_warn(/fractional day/) { Date.civil(2001, 2, 3.5) }
-    assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
-    d = assert_deprecated_warn(/fractional day/) { Date.civil(2001, 2, Rational('3.5')) }
-    assert_equal([2001, 2, 3], [d.year, d.mon, d.mday])
+    assert_raise(Date::Error) { Date.civil(2001, 2, 3.5) }
+    assert_raise(Date::Error) { Date.civil(2001, 2, Rational('3.5')) }
 
     d = Date.ordinal(2001, 2.0)
     assert_equal([2001, 2], [d.year, d.yday])
     d = Date.ordinal(2001, Rational(2))
     assert_equal([2001, 2], [d.year, d.yday])
+    assert_raise(Date::Error) { Date.ordinal(2001, 2.5) }
+    assert_raise(Date::Error) { Date.ordinal(2001, Rational('2.5')) }
 
     d = Date.commercial(2001, 2, 3.0)
     assert_equal([2001, 2, 3], [d.cwyear, d.cweek, d.cwday])
     d = Date.commercial(2001, 2, Rational(3))
     assert_equal([2001, 2, 3], [d.cwyear, d.cweek, d.cwday])
+    assert_raise(Date::Error) { Date.commercial(2001, 2, 3.5) }
+    assert_raise(Date::Error) { Date.commercial(2001, 2, Rational('3.5')) }
+
+    # Date#day_fraction is always Integer 0, and #ajd is jd - 1/2.
+    d = Date.new(2001, 2, 3)
+    assert_equal(0, d.day_fraction)
+    assert_instance_of(Integer, d.day_fraction)
+    assert_equal(4903887r/2, d.ajd)
+
+    # Date arithmetic accepts a whole number of days and rejects a fraction.
+    assert_equal(Date.new(2001, 2, 5), d + 2)
+    assert_equal(Date.new(2001, 2, 5), d + 2.0)
+    assert_equal(Date.new(2001, 2, 5), d + Rational(2))
+    assert_equal(Date.new(2001, 2, 1), d - 2)
+    assert_equal(33r, Date.new(2001, 2, 3) - Date.new(2001, 1, 1))
+    assert_raise(Date::Error) { d + Rational(1, 2) }
+    assert_raise(Date::Error) { d + Rational(3, 2) }
+    assert_raise(Date::Error) { d + 0.5 }
+    assert_raise(Date::Error) { d - Rational(1, 2) }
+    assert_raise(Date::Error) { d - 0.5 }
 
     d = DateTime.jd(2451944.0)
     assert_equal(2451944, d.jd)
@@ -334,6 +354,79 @@ class TestSH < Test::Unit::TestCase
     assert_equal(true, Date.new(2001,2,3) === Rational('4903888/2'))
     assert_equal(false, Date.new(2001,2,3) === Rational('4903887/2'))
     assert_equal(false, Date.new(2001,2,3) === Rational('4903886/2'))
+  end
+
+  def test_allocate_behaves_as_epoch
+    # Oracle (C ext): an allocated-but-uninitialized Date acts as jd 0 with the
+    # ITALY start, so #jd, #start and #to_s work instead of raising.
+    d = Date.allocate
+    assert_equal(0, d.jd)
+    assert_equal(2299161.0, d.start)
+    assert_equal('-4712-01-01', d.to_s)
+  end
+
+  class InspectSubDate < Date; end
+  class InspectSubDateTime < DateTime; end
+
+  def test_inspect_uses_actual_class_name
+    # Oracle (C ext): #inspect names the receiver's actual class, not a
+    # hard-coded "Date"/"DateTime", so subclasses show their own name.
+    assert_match(/\A#<Date: /, Date.jd(0).inspect)
+    assert_match(/\A#<DateTime: /, DateTime.jd(0).inspect)
+    assert_match(/\A#<TestSH::InspectSubDate: /, InspectSubDate.jd(0).inspect)
+    assert_match(/\A#<TestSH::InspectSubDateTime: /, InspectSubDateTime.jd(0).inspect)
+  end
+
+  # A named subclass (Marshal cannot dump an anonymous class) that overrides
+  # #initialize with the public civil arity and calls super.
+  class CustomDate < Date
+    attr_reader :extra
+    def initialize(y = 2000, m = 1, d = 1)
+      @extra = :set
+      super
+    end
+  end
+
+  def test_subclass_with_custom_initialize
+    # Oracle (C ext): Date.new routes the public civil arguments to a
+    # subclass's #initialize (so a custom initialize runs and super works),
+    # while internal construction (.jd, #+, #dup, Marshal) keeps the subclass
+    # and does NOT invoke #initialize.
+    d = CustomDate.new(2001, 2, 3)
+    assert_equal('2001-02-03', d.to_s)
+    assert_equal(:set, d.extra)
+    assert_instance_of(CustomDate, d)
+    assert_equal('2000-01-01', CustomDate.new.to_s)
+
+    j = CustomDate.jd(2451545)
+    assert_equal('2000-01-01', j.to_s)
+    assert_instance_of(CustomDate, j)
+
+    plus = d + 1
+    assert_equal('2001-02-04', plus.to_s)
+    assert_instance_of(CustomDate, plus)
+
+    assert_instance_of(CustomDate, d.dup)
+
+    rt = Marshal.load(Marshal.dump(d))
+    assert_instance_of(CustomDate, rt)
+    assert_equal('2001-02-03', rt.to_s)
+  end
+
+  def test_eqeqeq_nan_infinity_and_fraction
+    # Oracle (C ext): === compares jd to the numeric directly (no truncation),
+    # so a non-integral or non-finite operand is simply not equal; it must not
+    # raise. A fractional value close to the jd is false, not truncated.
+    d = Date.jd(10)
+    assert_equal(false, d === Float::NAN)
+    assert_equal(false, d === Float::INFINITY)
+    assert_equal(false, d === (-Float::INFINITY))
+    assert_equal(true,  d === 10)
+    assert_equal(true,  d === 10.0)
+    assert_equal(false, d === 10.5)
+    assert_equal(false, d === 10.9)
+    assert_equal(false, d === Rational(21, 2))
+    assert_equal(true,  d === Rational(20, 2))
   end
 
   def test_period

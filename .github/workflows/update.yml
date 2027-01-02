@@ -12,18 +12,13 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Set up Ruby
-      run: sudo apt-get --no-install-recommends -q -y install ruby-dev gperf
+      run: sudo apt-get --no-install-recommends -q -y install ruby-dev
     - name: Install dependencies
       run: sudo gem install --no-document nokogiri
     - name: Update zonetab
-      working-directory: ext/date
       run: |
-        make -f prereq.mk update-zonetab
-        make -f prereq.mk zonetab.h
-      env:
-        top_srcdir: ../..
-        srcdir: .
-        RUBY: /usr/bin/ruby
+        ruby -C tool update-abbr.rb
+        ruby tool/generate-zonetab.rb tool/zonetab.list lib/date/zonetab.rb
     - name: Check diffs
       id: diff
       run: |
@@ -31,7 +26,7 @@ jobs:
         echo "diff=true" >> $GITHUB_OUTPUT
     - name: Commit
       run: |
-        git commit --message="Update zonetab.h at $(date +%F)" ext/date
+        git commit --message="Update zonetab at $(date +%F)" tool/zonetab.list lib/date/zonetab.rb
         git pull --ff-only origin ${GITHUB_REF#refs/heads/}
         git push origin ${GITHUB_REF#refs/heads/}
       env:

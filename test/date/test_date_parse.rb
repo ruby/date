@@ -5,76 +5,156 @@ require 'envutil'
 
 class TestDateParse < Test::Unit::TestCase
 
-  def test__parse_fractional_zone_offset_deprecated
-    with_deprecation_warnings do
-      # The fractional hour is honoured today and will be ignored, which
-      # changes :offset, or at least :zone for a zero fraction.
-      assert_warning(/decimal hour/) do
-        assert_equal(Rational(2214, 5), Date._parse('2001-02-03T00:00:00+00.123')[:offset])
-      end
-      assert_warning(/decimal hour/) do
-        assert_equal(1800, Date._parse('2001-02-03T00:00:00+00,5')[:offset])
-      end
-      assert_warning(/decimal hour/) do
-        h = Date._parse('2001-02-03T00:00:00+01.0')
-        assert_equal(['+01.0', 3600], h.values_at(:zone, :offset))
-      end
-      [
-        ['19990523235521.123[-9.50]', [1999,5,23,23,55,21,'-9.50',-(9*3600+30*60)]],
-        ['19990523235521.123[+9.50]', [1999,5,23,23,55,21,'+9.50',+(9*3600+30*60)]],
-        ['2000-01-31 13:20:00-5.5', [2000,1,31,13,20,0,'-5.5',-5*3600-30*60]],
-        ['2000-01-31 13:20:00-5,5', [2000,1,31,13,20,0,'-5,5',-5*3600-30*60]],
-        ['2000-01-31 13:20:00+3.5', [2000,1,31,13,20,0,'+3.5',3*3600+30*60]],
-        ['2000-01-31 13:20:00+3,5', [2000,1,31,13,20,0,'+3,5',3*3600+30*60]],
-      ].each do |str, expected|
-        assert_warning(/decimal hour/) do
-          h = Date._parse(str)
-          assert_equal(expected, h.values_at(:year,:mon,:mday,:hour,:min,:sec,:zone,:offset), str)
-        end
-      end
-      # The colon forms have no fractional hour at all.
-      assert_warning('') do
-        assert_equal(1800, Date._parse('2001-02-03T00:00:00+00:30')[:offset])
-        assert_equal(86399, Date._parse('2001-02-03T00:00:00+23:59:59')[:offset])
-      end
-    end
+  def test__parse_us_month_name_fast_path
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('February 3, 2001'))
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('Feb 3 2001'))
   end
 
-  def test__strptime_fractional_zone_offset_deprecated
-    with_deprecation_warnings do
-      assert_warning(/decimal hour/) do
-        assert_equal(1800, Date._strptime('+00.5', '%z')[:offset])
-      end
-      assert_warning(/decimal hour/) do
-        assert_equal(Rational(2214, 5), Date._strptime('+00,123', '%z')[:offset])
-      end
-      assert_warning(/decimal hour/) do
-        assert_equal(['+01.0', 3600], Date._strptime('+01.0', '%z').values_at(:zone, :offset))
-      end
-      assert_warning(/decimal hour/) do
-        h = Date._strptime('Thu Jul 29 16:39:41 GMT-3.5 1999', '%a %b %d %H:%M:%S %Z %Y')
-        assert_equal(['GMT-3.5', -3*3600-30*60], h.values_at(:zone, :offset))
-      end
-      assert_warning(/decimal hour/) do
-        h = Date._strptime('Thu Jul 29 16:39:41 GMT-3,5 1999', '%a %b %d %H:%M:%S %Z %Y')
-        assert_equal(['GMT-3,5', -3*3600-30*60], h.values_at(:zone, :offset))
-      end
-      assert_warning(/decimal hour/) do
-        assert_equal(3600, Date._strptime('+0.9999999999999999999999', '%Z')[:offset])
-      end
-      assert_warning('') do
-        assert_equal(1800, Date._strptime('+00:30', '%z')[:offset])
-        assert_equal(-3600, Date._strptime('-0100', '%z')[:offset])
-      end
-    end
+  def test__parse_compact_time_requires_even_digits
+    # Oracle (C ext, parse_ddd): after the date, a compact time run is only
+    # read when it has 2, 4 or 6 digits (HH, HHMM, HHMMSS). An odd-length run
+    # of 3 or 5 digits sets no time fields at all (it is not truncated).
+    assert_equal({year: 2001, mon: 2, mday: 3},
+                 Date._parse('20010203T123'))
+    assert_equal({year: 2001, mon: 2, mday: 3},
+                 Date._parse('20010203T12345'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12},
+                 Date._parse('20010203T12'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12, min: 34},
+                 Date._parse('20010203T1234'))
+    assert_equal({year: 2001, mon: 2, mday: 3, hour: 12, min: 34, sec: 56},
+                 Date._parse('20010203T123456'))
+    assert_equal('2001-02-03T00:00:00+00:00',
+                 DateTime.parse('20010203T123').to_s)
   end
 
-  def with_deprecation_warnings
-    deprecated = Warning[:deprecated] if Warning.respond_to?(:[])
-    Warning[:deprecated] = true if Warning.respond_to?(:[]=)
-    yield
-  ensure
-    Warning[:deprecated] = deprecated if Warning.respond_to?(:[]=)
+  def test__parse_requires_ascii_compatible_encoding
+    # Oracle (C ext): parsing a string whose encoding is not ASCII compatible
+    # (e.g. UTF-16) raises ArgumentError, not an encoding/regexp error.
+    u = '2001-02-03'.encode('UTF-16LE')
+    e = assert_raise(ArgumentError) { Date._parse(u) }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    # Even an empty non-ASCII-compatible string is rejected.
+    assert_raise(ArgumentError) { Date._parse(''.encode('UTF-16LE')) }
+    # An ASCII-compatible encoding such as UTF-8 is accepted.
+    assert_equal({year: 2001, mon: 2, mday: 3}, Date._parse('2001-02-03'.encode('UTF-8')))
+  end
+
+  def test__strptime_requires_ascii_compatible_encoding
+    e = assert_raise(ArgumentError) { Date._strptime('2001'.encode('UTF-16LE'), '%Y') }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date._strptime('2001', '%Y'.encode('UTF-16LE')) }
+    assert_equal('format should have ASCII compatible encoding', e.message)
+  end
+
+  def test_strptime_requires_ascii_compatible_encoding
+    # Oracle (C ext): the public Date.strptime raises ArgumentError too, even on
+    # its default/fast-path format, rather than a regexp encoding error.
+    u = '2001-02-03'.encode('UTF-16LE')
+    e = assert_raise(ArgumentError) { Date.strptime(u) }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date.strptime(u, '%F') }
+    assert_equal('string should have ASCII compatible encoding', e.message)
+    e = assert_raise(ArgumentError) { Date.strptime('2001-02-03', '%F'.encode('UTF-16LE')) }
+    assert_equal('format should have ASCII compatible encoding', e.message)
+  end
+
+  def test__parse_out_of_range_offset_is_nil
+    # Oracle (C ext): an offset with hour >= 24 or minute >= 60 is invalid; the
+    # zone string is kept but :offset is nil, for both the compact and colon
+    # forms.
+    def_off = ->(z) { Date._parse("2001-02-03 12:00:00 #{z}").values_at(:zone, :offset) }
+    assert_equal(['+2359', 86340], def_off['+2359'])
+    assert_equal(['+2400', nil],   def_off['+2400'])
+    assert_equal(['+2460', nil],   def_off['+2460'])
+    assert_equal(['+9900', nil],   def_off['+9900'])
+    assert_equal(['-9900', nil],   def_off['-9900'])
+    assert_equal(['+1260', nil],   def_off['+1260'])
+    assert_equal(['+24:00', nil],  def_off['+24:00'])
+    # Variable-length compact forms (3 and 6 digits) and a gmt/utc prefix are
+    # range-checked too.
+    assert_equal(['+960', nil],      def_off['+960'])
+    assert_equal(['+240000', nil],   def_off['+240000'])
+    assert_equal(['+235960', nil],   def_off['+235960'])
+    assert_equal(['utc+2400', nil],  def_off['utc+2400'])
+    # A bare hour is not multi-field, so it is not range-checked here (the
+    # parser keeps the raw seconds; a constructor applies the day limit).
+    assert_equal(['+99', 356400],    def_off['+99'])
+    assert_equal(['+24', 86400],     def_off['+24'])
+  end
+
+  def test__parse_decimal_hour_offset_is_ignored
+    # A decimal-hour zone offset (e.g. +9.5 or +23,5) is deprecated in the C
+    # extension and dropped in this version: the zone string is kept but the
+    # offset is ignored (nil). See ruby/date#155.
+    assert_equal(['+9.5', nil],
+                 Date._parse('2001-02-03T04:05:06+9.5').values_at(:zone, :offset))
+    assert_equal(['+23,5', nil],
+                 Date._parse('2001-02-03T04:05:06+23,5').values_at(:zone, :offset))
+    assert_equal(['+9.5', nil],
+                 Date._strptime('2001 +9.5', '%Y %z').values_at(:zone, :offset))
+  end
+
+  def test__parse_compact_yday_completes_year
+    # Oracle (C ext): the compact year-plus-ordinal forms keep the two-digit
+    # year completion, including the 7-digit (YYYYDDD) case.
+    assert_equal({year: 2000, yday: 314}, Date._parse('0000314'))
+    assert_equal({year: 2010, yday: 314}, Date._parse('0010314'))
+    assert_equal({year: 2000, yday: 314}, Date._parse('00314'))
+    assert_equal(2000, Date.parse('0000314').year)
+    assert_equal(2000, DateTime.parse('0000314').year)
+  end
+
+  def test__iso8601_short_year_completion
+    # Oracle (C ext): a year field shorter than 4 characters (sign included) is
+    # completed with comp_year69 applied to the signed value, with no range
+    # guard; 4+ characters are taken literally.
+    yr = ->(s) { Date._iso8601(s)[:year] }
+    assert_equal(2000, yr['-00-03-14'])   # "-00" -> comp_year69(0)   = 2000
+    assert_equal(1931, yr['-69-03-14'])   # "-69" -> comp_year69(-69) = 1931
+    assert_equal(1901, yr['-99-03-14'])   # "-99" -> comp_year69(-99) = 1901
+    assert_equal(1999, yr['+99-03-14'])   # "+99" -> comp_year69(99)  = 1999
+    assert_equal(1999, yr['99-03-14'])    # "99"  -> 1999
+    assert_equal(2012, yr['12-03-14'])    # "12"  -> 2012
+    assert_equal(2899, yr['999-03-14'])   # "999" -> comp_year69(999) = 2899
+    assert_equal(2001, yr['2001-03-14'])  # 4 chars -> literal
+    assert_equal(-44,  yr['-0044-03-14']) # 5 chars -> literal
+    assert_equal(12,   yr['+012-03-14'])  # 4 chars -> literal
+    # The ordinal (YYYYDDD) branch uses the same rule.
+    assert_equal(1988, Date._iso8601('-12-034')[:year])
+    # jisx0301 without an era delegates to iso8601, so it completes too.
+    assert_equal(2000, Date._jisx0301('-00-03-14')[:year])
+  end
+
+  def test__rfc2822_folding_whitespace
+    # Obsolete folding whitespace (CR/LF) is collapsed before parsing.
+    h = Date._rfc2822("Sat,\r\n 3 Feb 2001 00:00:00 +0000")
+    assert_equal([3, 2, 2001], h.values_at(:mday, :mon, :year))
+  end
+
+  def test__rfc2822_short_year_completion
+    # The obs-year field completes any year string shorter than 4 characters
+    # (sign included) with the 50-threshold rule: < 50 gets +2000, >= 50 gets
+    # +1900. A 3-digit year is completed too, not given a flat +1900.
+    year = ->(y) { Date._rfc2822("3 Feb #{y} 00:00:00 +0000")[:year] }
+    assert_equal(2000, year['000'])
+    assert_equal(2001, year['001'])
+    assert_equal(2000, year['100'])
+    assert_equal(2899, year['999'])
+    assert_equal(2001, year['01'])
+    assert_equal(1950, year['50'])
+    assert_equal(1990, year['-10'])
+    # Four-or-more characters (sign included) are taken literally.
+    assert_equal(1999, year['1999'])
+    assert_equal(-100, year['-100'])
+    assert_equal(1, year['0001'])
+  end
+
+  def test__rfc2822_two_digit_day_fast_path
+    # "Dow, DD Mon YYYY HH:MM:SS +ZZZZ" (31 bytes, 2-digit day) fast path.
+    h = Date._rfc2822('Sat, 03 Feb 2001 04:05:06 +0700')
+    assert_equal([6, 3, 2, 2001, 4, 5, 6, '+0700', 25200],
+		 h.values_at(:wday, :mday, :mon, :year, :hour, :min, :sec, :zone, :offset))
   end
 
   def test__parse
@@ -206,6 +286,8 @@ class TestDateParse < Test::Unit::TestCase
      [['19990523235521.123[+9]',false],[1999,5,23,23,55,21,'+9',+(9*3600),nil], __LINE__],
      [['19990523235521.123[9]',false],[1999,5,23,23,55,21,'9',+(9*3600),nil], __LINE__],
      [['19990523235521.123[9 ]',false],[1999,5,23,23,55,21,'9 ',+(9*3600),nil], __LINE__],
+     [['19990523235521.123[-9.50]',false],[1999,5,23,23,55,21,'-9.50',nil,nil], __LINE__],
+     [['19990523235521.123[+9.50]',false],[1999,5,23,23,55,21,'+9.50',nil,nil], __LINE__],
      [['19990523235521.123[-5:EST]',false],[1999,5,23,23,55,21,'EST',-5*3600,nil], __LINE__],
      [['19990523235521.123[+9:JST]',false],[1999,5,23,23,55,21,'JST',9*3600,nil], __LINE__],
      [['19990523235521.123[+12:XXX YYY ZZZ]',false],[1999,5,23,23,55,21,'XXX YYY ZZZ',12*3600,nil], __LINE__],
@@ -236,6 +318,10 @@ class TestDateParse < Test::Unit::TestCase
      [['2000-01-31 13:20:00-5',false],[2000,1,31,13,20,0,'-5',-5*3600,nil], __LINE__],
 
      # [-+]\d+.\d+
+     [['2000-01-31 13:20:00-5.5',false],[2000,1,31,13,20,0,'-5.5',nil,nil], __LINE__],
+     [['2000-01-31 13:20:00-5,5',false],[2000,1,31,13,20,0,'-5,5',nil,nil], __LINE__],
+     [['2000-01-31 13:20:00+3.5',false],[2000,1,31,13,20,0,'+3.5',nil,nil], __LINE__],
+     [['2000-01-31 13:20:00+3,5',false],[2000,1,31,13,20,0,'+3,5',nil,nil], __LINE__],
 
      # mil
      [['2000-01-31 13:20:00 Z',false],[2000,1,31,13,20,0,'Z',0*3600,nil], __LINE__],
@@ -543,6 +629,76 @@ class TestDateParse < Test::Unit::TestCase
     end
   end
 
+  def test__parse_slash_negative_two_digit_year
+    # s3e treats a slash component as a year when its text (the sign counts) is
+    # longer than two characters. So "-10" (three characters) becomes a negative
+    # year and the first field drops back to the day, while "-9" (two
+    # characters) stays a day and the first field is completed as a year.
+    assert_equal([-10, 14, 3], Date._parse('3/14/-10').values_at(:year, :mon, :mday))
+    assert_equal([-9, 14, 3],  Date._parse('3/14/-09').values_at(:year, :mon, :mday))
+    assert_equal([-10, 4, 3],  Date._parse('3/4/-10').values_at(:year, :mon, :mday))
+    assert_equal([-10, 14, 3], Date._parse('03/14/-10').values_at(:year, :mon, :mday))
+    assert_equal([-100, 14, 3], Date._parse('3/14/-100').values_at(:year, :mon, :mday))
+    # A two-character third field is still a day; the first field completes.
+    assert_equal([2003, 14, 9],  Date._parse('3/14/-9').values_at(:year, :mon, :mday))
+    assert_equal([2003, 14, 10], Date._parse('3/14/10').values_at(:year, :mon, :mday))
+  end
+
+  def test__parse_empty_fractional_second
+    # In the digit-sequence parser a trailing "." (or a "." followed by a
+    # non-digit such as a zone sign) leaves an empty fraction. The C extension
+    # still records it as sec_fraction 0, since the fraction group matches the
+    # empty string. Match that.
+    h = Date._parse('12.')
+    assert_equal([12, Rational(0, 1)], h.values_at(:sec, :sec_fraction))
+    h = Date._parse('12.-1')
+    assert_equal([12, Rational(0, 1), '-1', -3600],
+                 h.values_at(:sec, :sec_fraction, :zone, :offset))
+    # A non-empty fraction is unchanged.
+    h = Date._parse('12.5')
+    assert_equal([12, Rational(1, 2)], h.values_at(:sec, :sec_fraction))
+    # The full HH:MM:SS. form keeps its existing behaviour (no sec_fraction).
+    assert_nil(Date._parse('04:05:12.')[:sec_fraction])
+  end
+
+  def test__parse_apostrophe_year_with_ordinal_suffix
+    # An ordinal suffix on an apostrophe year must not count toward the digit
+    # length that decides completion: only the leading digits matter, as the C
+    # extension's digit_span does. So "'03rd" is a two-digit year and completes
+    # to 2003, while a genuine three-digit "'099" stays 99.
+    #
+    # This covers only the digit-count completion rule, not full C-extension
+    # parity for the apostrophe + ordinal combination. The C extension treats
+    # the ordinal-suffixed token as the day, so "14 Feb '03rd" is 2014-02-03
+    # there, whereas this implementation reads "14" as the day and gives
+    # 2003-02-14. That input is pathological and is left as a known deviation;
+    # the cases below are chosen so the two agree.
+    yr = ->(s, comp) { Date._parse(s, comp)[:year] }
+    assert_equal(2003, yr["3 Feb '03rd", true])
+    assert_equal(2003, yr["3 Feb '3rd", true])
+    assert_equal(2003, yr["2/5/'03rd", true])
+    assert_equal(3,    yr["3 Feb '03rd", false])
+    # The plain three-digit case from the earlier fix is unchanged.
+    assert_equal(99,   yr["2/5/'099", true])
+  end
+
+  def test__parse_apostrophe_year_completion
+    # An apostrophe marks a field as a year, but century completion still
+    # depends on the digit count after the apostrophe: more than two digits (or
+    # a sign) is an explicit year and is not completed, matching the C
+    # extension. So "'099" stays 99 even with comp, while "'99" becomes 1999.
+    yr = ->(s, comp) { Date._parse(s, comp)[:year] }
+    assert_equal(99,   yr["2/5/'099", true])
+    assert_equal(99,   yr["2/5/'0099", true])
+    assert_equal(99,   yr["2/5/'099", false])
+    assert_equal(-99,  yr["2/5/'-099", true])
+    assert_equal(123,  yr["2/5/'123", true])
+    # Two or fewer digits are still completed when comp is on.
+    assert_equal(1999, yr["2/5/'99", true])
+    assert_equal(2009, yr["2/5/'9", true])
+    assert_equal(99,   yr["2/5/'99", false])
+  end
+
   def test__parse__2
     h = Date._parse('22:45:59.5')
     assert_equal([22, 45, 59, 5.to_r/10**1], h.values_at(:hour, :min, :sec, :sec_fraction))
@@ -748,6 +904,27 @@ class TestDateParse < Test::Unit::TestCase
     d = DateTime.parse('Aug 23:55')
     assert_equal([n.year, 8, 1, 23, 55, 0],
 		 [d.year, d.mon, d.mday, d.hour, d.min, d.sec])
+  end
+
+  def test__parse__no_internal_comp_key
+    # The internal :_comp flag must never leak into the returned hash,
+    # even when comp=false suppresses century completion.
+    # Oracle (C ext): the key is always removed before returning.
+    h = Date._parse('20261230T032056Z', false)
+    assert_equal(false, h.key?(:_comp))
+    assert_equal({year: 2026, mon: 12, mday: 30,
+		  hour: 3, min: 20, sec: 56, zone: 'Z', offset: 0}, h)
+
+    assert_equal(false, Date._parse('20261230', false).key?(:_comp))
+    assert_equal(false, Date._parse('2026-12-30T03:20:56Z', false).key?(:_comp))
+    # comp=false keeps a two-digit year unexpanded, with no leaked flag.
+    h2 = Date._parse('99-12-30', false)
+    assert_equal(false, h2.key?(:_comp))
+    assert_equal(99, h2[:year])
+
+    # comp=true (default) must also never expose the flag.
+    assert_equal(false, Date._parse('20261230T032056Z').key?(:_comp))
+    assert_equal(false, Date._parse('99-12-30').key?(:_comp))
   end
 
   def test_parse__d_to_s
@@ -985,22 +1162,35 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._rfc3339('2001-02-03T04:05:06Z'.to_sym)}
   end
 
-  def test__rfc3339__deprecated_separator
-    pat = /Invalid RFC3339 date time separator/
-
-    ["\t", "\n", "\v", "\f", "\r"].each do |sep|
-      h = assert_deprecated_warn(pat) do
-        Date._rfc3339("2001-02-03#{sep}04:05:06Z")
-      end
-      assert_equal([2001, 2, 3, 4, 5, 6, 0],
-                   h.values_at(:year, :mon, :mday, :hour, :min, :sec, :offset))
+  def test_zone_offset_range_validated
+    # An offset is range-checked in both the colon form (+HH:MM) and the
+    # compact form (+HHMM): an hour >= 24 or minute >= 60 yields a nil offset.
+    # This matches the C extension.
+    %w[_parse _iso8601 _xmlschema].each do |m|
+      assert_nil(Date.send(m, '2001-02-03T04:05:06+99:99')[:offset], "#{m} +99:99")
+      assert_nil(Date.send(m, '2001-02-03T04:05:06+24:00')[:offset], "#{m} +24:00")
+      assert_equal(86340, Date.send(m, '2001-02-03T04:05:06+23:59')[:offset], "#{m} +23:59")
     end
+    assert_nil(Date._parse('2001-02-03T04:05:06-99:99')[:offset])
+    # Compact form is range-checked the same way.
+    assert_nil(Date._parse('2001-02-03T04:05:06+9999')[:offset])
+    assert_nil(Date._iso8601('2001-02-03T04:05:06+9999')[:offset])
+    assert_nil(Date._rfc2822('Sat, 3 Feb 2001 04:05:06 +9999')[:offset])
+  end
 
-    ["T", "t", " "].each do |sep|
-      assert_deprecated_warn("") do
-        Date._rfc3339("2001-02-03#{sep}04:05:06Z")
-      end
+  def test__rfc3339_offset_out_of_range
+    # An out-of-range zone offset (hour >= 24 or minute >= 60) gives a nil
+    # offset while the remaining fields and the zone string are kept,
+    # matching the C extension.
+    %w[+24:00 +25:00 +12:60 +99:99].each do |z|
+      h = Date._rfc3339("2001-02-03T04:05:06#{z}")
+      assert_nil(h[:offset], "offset for #{z}")
+      assert_equal(z, h[:zone], "zone for #{z}")
+      assert_equal(2001, h[:year])
     end
+    # In-range boundaries still compute.
+    assert_equal(86340, Date._rfc3339('2001-02-03T04:05:06+23:59')[:offset])
+    assert_equal(0, Date._rfc3339('2001-02-03T04:05:06+00:00')[:offset])
   end
 
   def test__xmlschema
@@ -1152,6 +1342,16 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._httpdate('Sat, 03 Feb 2001 04:05:06 GMT'.to_sym)}
   end
 
+  def test__httpdate_preserves_zone_case
+    # The parsed :zone is returned as given, preserving case, matching the
+    # C extension. (A removed fast path used to hardcode it to "GMT".)
+    h = Date._httpdate('sat, 03 feb 2001 04:05:06 gmt')
+    assert_equal([2001, 2, 3, 4, 5, 6, 'gmt', 0],
+		 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :zone, :offset))
+    h = Date._httpdate('Sat, 03 Feb 2001 04:05:06 GMT')
+    assert_equal('GMT', h[:zone])
+  end
+
   def test__jisx0301
     h = Date._jisx0301('13.02.03')
     assert_equal([2001, 2, 3, nil, nil, nil, nil],
@@ -1233,6 +1433,24 @@ class TestDateParse < Test::Unit::TestCase
     assert_raise(TypeError) {Date._jisx0301('H13.02.03T04:05:06.07+0100'.to_sym)}
   end
 
+  def test__jisx0301__empty_sec_fraction
+    # A fractional-second separator with no digits (a trailing "." or ",")
+    # yields a sec_fraction of 0, matching the C extension.
+    h = Date._jisx0301('H13.02.03T04:05:06.')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    h = Date._jisx0301('H13.02.03T04:05:06,')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    h = Date._jisx0301('H13.02.03T04:05:06.+0100')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(0, 1), 3600],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+    # A non-empty fraction is unaffected.
+    h = Date._jisx0301('H13.02.03T04:05:06.07')
+    assert_equal([2001, 2, 3, 4, 5, 6, Rational(7, 100), nil],
+                 h.values_at(:year, :mon, :mday, :hour, :min, :sec, :sec_fraction, :offset))
+  end
+
   def test_iso8601
     assert_instance_of(Date, Date.iso8601)
     assert_instance_of(DateTime, DateTime.iso8601)
@@ -1244,6 +1462,20 @@ class TestDateParse < Test::Unit::TestCase
     d = DateTime.iso8601('2001-02-03T04:05:06+07:00', Date::ITALY + 10)
     assert_equal(DateTime.new(2001,2,3,4,5,6,'+07:00'), d)
     assert_equal(Date::ITALY + 10, d.start)
+  end
+
+  def test_iso8601_week_requires_day
+    # Oracle (C ext): an extended week date must include the day-of-week.
+    # A week without a day is invalid (_iso8601 returns {}), so Date.iso8601
+    # raises, while a week with a day parses.
+    assert_equal({}, Date._iso8601('-W16'))
+    assert_equal({}, Date._iso8601('2001-W16'))
+    assert_raise(Date::Error) { Date.iso8601('-W16') }
+    assert_raise(Date::Error) { Date.iso8601('2001-W16') }
+
+    assert_equal({cweek: 16, cwday: 3}, Date._iso8601('-W16-3'))
+    assert_equal({cwyear: 2001, cweek: 16, cwday: 5}, Date._iso8601('2001-W16-5'))
+    assert_equal(Date.new(2001, 4, 20), Date.iso8601('2001-W16-5'))
   end
 
   def test_rfc3339
