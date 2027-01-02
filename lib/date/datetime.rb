@@ -1092,8 +1092,8 @@ class DateTime < Date
         warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
         0
       when Float
-        # Valid only within +/- one day; out of range is ignored and a
-        # fractional second is rounded.
+        # Valid only within +/- one day; out of range is ignored. A fractional
+        # second is rounded (with a warning), matching the C extension.
         sec = offset * 86400
         if sec < -86400 || sec > 86400
           warn("invalid offset is ignored", uplevel: 2) if $VERBOSE
@@ -1103,7 +1103,9 @@ class DateTime < Date
         warn("fraction of offset is ignored", uplevel: 2) if $VERBOSE && n != sec
         n
       when Numeric
-        # Rational (and other numerics via to_r) are honored without a range limit.
+        # Rational (and other numerics via to_r). Convert to seconds, round a
+        # fractional value (with a warning), then range-check against +/- one
+        # day; out of range is ignored, matching the C extension.
         r = offset.to_r
         raise TypeError, "#{offset.class} can't be used as offset" unless r.is_a?(Rational)
         sec = r * 86400

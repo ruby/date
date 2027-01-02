@@ -1750,6 +1750,13 @@ class Date
     end
   end
 
+  # Zero-pad an era year to at least two digits. An era year of 100 or more
+  # (e.g. Reiwa 100 = 2118) keeps all its digits, matching the C extension's
+  # %02d (PAD2 only covers 0..99).
+  private def jisx_era_year(n)
+    n < 100 ? PAD2[n] : n.to_s
+  end
+
   # call-seq:
   #   to_s -> string
   #
